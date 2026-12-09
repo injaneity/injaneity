@@ -1,6 +1,6 @@
 ---
 created: 2026-09-14
-modified: 2026-09-15
+modified: 2026-11-29
 kind: index
 description: Essays by Zane Chee on computer use, programming, web development, and hackathons, plus reading notes and work published elsewhere.
 ---
