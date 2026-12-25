@@ -184,6 +184,8 @@ test('mobile uses the reader layout, while signed-out visitors load no editor co
   await expect(input).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(input).toHaveCount(0);
+  // The rendered paragraph replaces the closed editor a few milliseconds later.
+  await expect(page.locator('.reader-content > p').first()).toHaveText(owner[2].text);
   // Lazy images further down can settle meanwhile, so compare the header and the opening blocks.
   assert.deepEqual((await metrics(page)).slice(0, 4), owner.slice(0, 4));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -250,7 +252,7 @@ test('inline highlights add no word spacing and paragraph gaps stay consistent',
   const { page } = await setup(t, { source });
   const spacing = await page.locator('.reader-content > p').evaluateAll(nodes => nodes.map(node => {
     const css = getComputedStyle(node);
-    return { bottom: parseFloat(css.marginBottom), expected: parseFloat(css.fontSize) * 0.55 };
+    return { bottom: parseFloat(css.marginBottom), expected: parseFloat(css.fontSize) * 0.9 };
   }));
   for (const gap of spacing) assert.ok(Math.abs(gap.bottom - gap.expected) < 0.01);
   const extraWidths = await page.locator('.reader-content > p a').evaluateAll(nodes => nodes.map(node => {

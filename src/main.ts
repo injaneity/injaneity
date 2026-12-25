@@ -66,6 +66,8 @@ function initOwnerControls() {
     if (!owner || opening) return;
     if (editor && !editor.canLeave()) return;
     opening = true; const request = ++version; render();
+    // Drafts are written at the home address but are not the home page, so its doorway steps aside.
+    document.body.toggleAttribute('data-drafting', create || Boolean(draftId));
     try {
       const { startInlineEditor } = await import('./editor/inline');
       if (!owner || request !== version) return;
@@ -106,7 +108,7 @@ function initOwnerControls() {
   });
   watchOwnerSession((session) => {
     owner = session?.authenticated === true;
-    if (!owner && editor) { ++version; const current = editor; editor = undefined; current.destroy(); }
+    if (!owner && editor) { ++version; const current = editor; editor = undefined; current.destroy(); document.body.removeAttribute('data-drafting'); }
     if (owner && visitor) { ++version; const current = visitor; visitor = undefined; current.destroy(); }
     render();
     if (owner && !editor && !opening && !failed) {
@@ -128,7 +130,7 @@ function initReaderAlignment() {
       ? Number.parseFloat(frameStyle.paddingTop) + Number.parseFloat(frameStyle.paddingBottom)
       : 0;
     const availableHeight = frame ? frame.clientHeight - verticalPadding : innerHeight;
-    const centered = reader.scrollHeight <= availableHeight + 1;
+    const centered = !document.querySelector('.doorway') && reader.scrollHeight <= availableHeight + 1;
     reader.classList.toggle('is-vertically-centered', centered);
     // Lift by 6% of the frame, but never past the free space above the content.
     const slack = Math.max(0, (availableHeight - reader.scrollHeight) / 2);
@@ -141,4 +143,10 @@ function initReaderAlignment() {
   update();
 }
 
-addEventListener('DOMContentLoaded', () => [initCopyButtons, initOwnerControls, initReaderAlignment].forEach((init) => init()));
+// Only the home page's doorway moves; on articles it is a plain image.
+function initDoorway() {
+  const doorway = $<HTMLElement>('.doorway-open');
+  if (doorway) void import('./doorway').then(({ startDoorway }) => startDoorway(doorway));
+}
+
+addEventListener('DOMContentLoaded', () => [initCopyButtons, initOwnerControls, initReaderAlignment, initDoorway].forEach((init) => init()));

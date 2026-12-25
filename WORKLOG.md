@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-12-25 — The doorway
+
+- Request: bring the lit doorway from the Lintel study to this site, simplified. Home is one page: the doorway slides right as you scroll and the intro sits beside it, followed by the writing. An article moves the doorway to the top, with a shadow of its own.
+- The pictures are path-traced ahead of time (`scripts/doorway/`). Pages stay static: articles use a plain image, the move between pages is a CSS view transition, and only home loads a script (`src/doorway.ts`).
+- Shadows come from things that could stand in a room, not icons. An article with no stencil yet gets plain daylight. To add one, draw it in `scripts/doorway/stencils.mjs` and run `npm run doorway <slug>`.
+- Replaced the generated pi palette and its vendored generator with black and paper white, and all other typefaces with Departure Mono (OFL). No font requests leave the site any more.
+
 ## 2026-10-20 — Smooth editing while publishing; Backspace joins paragraphs
 
 - Each edit re-rendered the whole article with innerHTML, which reloaded images and video and re-rasterised the dithered text, so block hops grew to ~330ms with ~100ms long tasks. The editor now reconciles the article block by block and only swaps blocks whose HTML changed; long tasks are gone. Copy buttons are no longer redrawn on every render.
