@@ -1138,7 +1138,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 /* The doorway. */
-:root { --screen: 100svh; --fit: 1; }
+:root { --screen: 100svh; --intro: 346px; }
 
 .doorway {
   --size: 100svh;
@@ -1236,27 +1236,29 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 /* On phones the door stops at the top and the page passes behind it. Each title stops just below it in turn,
-   which is when doorway.ts throws its shadow. It also sets --screen, so that
-   nothing resizes when the browser's bars hide, and --fit, how far the door shrinks on the way to leave room for the intro. */
+   which is when doorway.ts throws its shadow. Stopped, it covers
+   0.58 of its size and leaves the rest of the screen to the intro, so on a short screen it is smaller from the start.
+   doorway.ts measures --intro, and sets --screen so that nothing resizes when the browser's bars hide. */
 @media (max-width: 767px) {
+  :root { --door: clamp(var(--screen) * 0.48, (var(--screen) - var(--intro)) / 0.58, var(--screen) * 0.88); }
+
   .doorway-open {
-    --size: calc(var(--screen) * 0.88);
+    --size: var(--door);
     position: sticky;
-    top: calc(var(--size) * -0.17);
+    top: calc(var(--size) * -0.19);
     z-index: 1;
-    margin-bottom: calc(var(--size) * -1);
-    mask-image: linear-gradient(currentcolor calc(17% + 52% * var(--shrink, 1)), transparent calc(17% + 60% * var(--shrink, 1)));
+    /* A smaller door keeps its middle where the full one has it. */
+    margin: calc((var(--screen) * 0.88 - var(--size)) * 0.396) 0 calc(var(--screen) * -0.348 - var(--size) * 0.604);
+    mask-image: linear-gradient(transparent, currentcolor 14%, currentcolor 69%, transparent 77%);
     pointer-events: auto;
   }
-
-  .doorway-open .doorway-picture { transform: scale(var(--shrink, 1)); transform-origin: 50% 30%; }
 
   /* The shell gives up its layer so that the door comes between its header and its text. */
   [data-page-slug='00-landing']:not([data-drafting]) .site-shell { z-index: auto; }
   [data-page-slug='00-landing'] .reader-header { position: relative; z-index: 2; }
 
-  .landing-writing { padding-bottom: calc(var(--screen) * (0.968 - 0.528 * var(--fit)) - 7rem); }
-  .landing-writing :is(h2, a) { scroll-margin-top: calc(var(--screen) * (0.032 + 0.528 * var(--fit))); }
+  .landing-writing { padding-bottom: calc(var(--screen) * 0.968 - var(--door) * 0.58 - 7rem); }
+  .landing-writing :is(h2, a) { scroll-margin-top: calc(var(--screen) * 0.032 + var(--door) * 0.58); }
 }
 
 @media (min-width: 768px) {
