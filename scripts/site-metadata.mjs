@@ -42,8 +42,9 @@ export function describeDocument(document) {
   };
 }
 
+// `hidden: true` in the frontmatter keeps an article out of every list; its page stays for links already out there.
 export function postsByDate(documents) {
-  return documents.filter((document) => document.kind === 'article')
+  return documents.filter((document) => document.kind === 'article' && !document.metadata.hidden)
     .sort((a, b) => (b.metadata.created || '').localeCompare(a.metadata.created || '') || a.title.localeCompare(b.title));
 }
 
@@ -129,7 +130,7 @@ export function headMetadata(document, documents) {
 export function discoveryFiles(documents) {
   const posts = postsByDate(documents);
   const xml = (body) => `<?xml version="1.0" encoding="UTF-8"?>\n${body}\n`;
-  const sitemap = xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${documents.map((document) => {
+  const sitemap = xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${documents.filter((document) => !document.metadata.hidden).map((document) => {
     const lastmod = document.metadata.modified || document.metadata.created;
     return `<url><loc>${escapeHtml(document.url)}</loc>${lastmod ? `<lastmod>${escapeHtml(lastmod)}</lastmod>` : ''}</url>`;
   }).join('')}</urlset>`);
