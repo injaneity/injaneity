@@ -40,14 +40,22 @@ function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
   const stop = new AbortController();
   stop.signal.addEventListener('abort', done);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) addEventListener(type, () => stop.abort(), { passive: true, capture: true, signal: stop.signal });
-  let spent = -1100, time = 0, at = box.scrollTop;
+  let spent = -1100, time = 0, at = box.scrollTop, rest = 0;
+  // Phones scroll by whole pixels, which ticks when slow. The page itself carries the fraction left over.
+  const carry = (part: number) => { rest = part; frame.style.translate = part ? `0 ${-part}px` : ''; };
+  stop.signal.addEventListener('abort', () => carry(0));
   const step = (now: number) => {
     // A position we did not set means something else is scrolling: a scrollbar, or a reader who began before this loaded.
     if (Math.abs(box.scrollTop - at) > 24 || document.body.hasAttribute('data-drafting')) stop.abort();
     if (stop.signal.aborted) return;
     spent += time ? Math.min(50, now - time) : 0;
     time = now;
-    if (spent > 0) { box.scrollTop = introAt(frame, opening) * ease(clamp(spent / 2400)); at = box.scrollTop; }
+    if (spent > 0) {
+      const to = (introAt(frame, opening) + rest) * ease(clamp(spent / 2400));
+      box.scrollTop = box === frame ? to : Math.floor(to);
+      at = box.scrollTop;
+      if (box !== frame) carry(to - at);
+    }
     if (spent < 2400) requestAnimationFrame(step); else stop.abort();
   };
   requestAnimationFrame(step);
@@ -93,7 +101,7 @@ export function startDoorway(doorway: HTMLElement) {
   const canvas = document.createElement('canvas');
   const frame = document.querySelector<HTMLElement>('.article-frame')!, opening = document.querySelector<HTMLElement>('.landing-open')!;
   let render: Awaited<ReturnType<typeof createLight>> = null;
-  let scene = '', day = 1, slide = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
+  let scene = '', day = 1, slide = 0, rise = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0, detail = 1, warm = 0;
 
@@ -123,6 +131,8 @@ export function startDoorway(doorway: HTMLElement) {
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.landing-writing a')], slugOf = (link: HTMLAnchorElement) => link.pathname.replaceAll('/', '');
   // How far down the screen the writing and its titles stop, just below the door.
   const stopAt = () => parseFloat(getComputedStyle(heading).scrollMarginTop);
+  // How much of the way to the intro the page has come, by the height the screen had at first.
+  const riseAt = () => clamp(scrollY / Math.max(1, opening.nextElementSibling!.getBoundingClientRect().bottom + scrollY - opening.offsetHeight));
   // The sun is down just before the writing stops.
   const sunAt = () => clamp(narrow.matches ? scrollY / (heading.getBoundingClientRect().top + scrollY - stopAt()) / 0.95 : passed() / 1.8);
 
@@ -145,6 +155,7 @@ export function startDoorway(doorway: HTMLElement) {
     slide = toward(slide, ease(clamp((passed() - 0.2) / 0.7)));
     sun = toward(sun, sunAt());
     doorway.style.setProperty('--slide', slide.toFixed(4));
+    if (narrow.matches) { rise = toward(rise, riseAt()); doorway.style.setProperty('--rise', rise.toFixed(5)); }
     if (render) {
       if (pointed && pointed !== scene) {
         // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
