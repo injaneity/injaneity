@@ -6,7 +6,6 @@ import shadows, { between, daylight, sceneOf } from './shadows';
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (t: number) => t * t * (3 - 2 * t);
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // What scrolls: the article frame on wide screens, the page itself on narrow ones.
 const boxOf = (frame: HTMLElement) => (getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!);
@@ -34,6 +33,7 @@ function introAt(frame: HTMLElement, opening: HTMLElement) {
 }
 
 // Hold a moment and then scroll to the intro. Anything the reader does ends it for good.
+// It runs with Reduce Motion on too: the owner wants the same opening for everyone.
 function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
   const box = boxOf(frame);
   if (box.scrollTop > 1 || location.hash || document.body.hasAttribute('data-drafting')) { done(); return; }
@@ -47,19 +47,8 @@ function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
     if (stop.signal.aborted) return;
     spent += time ? Math.min(50, now - time) : 0;
     time = now;
-    if (spent > 0 && calm) { fade(); return; }
     if (spent > 0) { box.scrollTop = introAt(frame, opening) * ease(clamp(spent / 2400)); at = box.scrollTop; }
     if (spent < 2400) requestAnimationFrame(step); else stop.abort();
-  };
-  // For a reader who asked for less motion, the intro fades in instead.
-  const fade = () => {
-    const turn = (from: number, to: number) => document.body.animate({ opacity: [from, to] }, { duration: 450, easing: 'ease-in-out', fill: 'forwards' });
-    const out = turn(1, 0);
-    void out.finished.then(() => {
-      if (!stop.signal.aborted) box.scrollTop = introAt(frame, opening);
-      const back = turn(0, 1);
-      void back.finished.then(() => { out.cancel(); back.cancel(); stop.abort(); });
-    });
   };
   requestAnimationFrame(step);
 }
@@ -69,7 +58,7 @@ function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
 function holdStops(frame: HTMLElement, sections: HTMLElement[]) {
   const wide = () => getComputedStyle(frame).overflowY === 'auto';
   const stops = () => sections.map((section) => Math.round(section.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop));
-  const glide = (top: number) => frame.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+  const glide = (top: number) => frame.scrollTo({ top, behavior: 'smooth' });
   let idle = 0;
   const rest = () => {
     clearTimeout(idle);
@@ -104,7 +93,7 @@ export function startDoorway(doorway: HTMLElement) {
   const canvas = document.createElement('canvas');
   const frame = document.querySelector<HTMLElement>('.article-frame')!, opening = document.querySelector<HTMLElement>('.landing-open')!;
   let render: Awaited<ReturnType<typeof createLight>> = null;
-  let scene = '', day = 1, slide = 0, shrink = 1, fit = 1, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
+  let scene = '', day = 1, slide = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0, detail = 1, warm = 0;
 
@@ -115,15 +104,12 @@ export function startDoorway(doorway: HTMLElement) {
   const measure = () => {
     if (innerWidth === width && scrollY > 1) return;
     width = innerWidth;
-    for (const name of ['--screen', '--fit']) root.removeProperty(name);
-    fit = 1;
+    for (const name of ['--screen', '--intro']) root.removeProperty(name);
     const screen = opening.offsetHeight;
     if (!matchMedia('(max-width: 767px)').matches || !screen || !title) return;
-    // The door and its floor take up 0.528 of the screen; the intro gets what it needs, and the door the rest.
     const intro = opening.nextElementSibling!.getBoundingClientRect().bottom - title.getBoundingClientRect().top;
-    fit = Math.max(0.55, Math.min(1, (screen - intro - 8) / (screen * 0.528)));
     root.setProperty('--screen', `${screen}px`);
-    root.setProperty('--fit', fit.toFixed(4));
+    root.setProperty('--intro', `${Math.ceil(intro) + 4}px`);
   };
   measure();
   void document.fonts.ready.then(() => { measure(); go(); });
@@ -134,8 +120,10 @@ export function startDoorway(doorway: HTMLElement) {
   // On phones the door stays above the list, and the title that has come up to it is the one pointed at.
   const narrow = matchMedia('(max-width: 767px)'), heading = document.querySelector<HTMLElement>('.landing-writing h2')!;
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.landing-writing a')], slugOf = (link: HTMLAnchorElement) => link.pathname.replaceAll('/', '');
+  // How far down the screen the writing and its titles stop, just below the door.
+  const stopAt = () => parseFloat(getComputedStyle(heading).scrollMarginTop);
   // The sun is down just before the writing stops.
-  const sunAt = () => clamp(narrow.matches ? scrollY / (heading.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(heading).scrollMarginTop)) / 0.95 : passed() / 1.8);
+  const sunAt = () => clamp(narrow.matches ? scrollY / (heading.getBoundingClientRect().top + scrollY - stopAt()) / 0.95 : passed() / 1.8);
 
   const tick = (now: number) => {
     const dt = Math.min(50, time ? now - time : 16), follow = 1 - Math.exp(-dt / 120);
@@ -144,20 +132,18 @@ export function startDoorway(doorway: HTMLElement) {
     const toward = (from: number, to: number) => {
       if (to === from) return to;
       moving = true;
-      if (calm || Math.abs(to - from) < 0.0004) return to;
+      if (Math.abs(to - from) < 0.0004) return to;
       return from + (to - from) * follow;
     };
     const step = (from: number, to: number, ms: number) => {
       if (from === to) return to;
       moving = true;
-      if (calm) return to;
       return to > from ? Math.min(to, from + dt / ms) : Math.max(to, from - dt / ms);
     };
     // Alone on the screen the doorway stays in the middle; it makes way once the intro starts to show.
     slide = toward(slide, ease(clamp((passed() - 0.2) / 0.7)));
     sun = toward(sun, sunAt());
     doorway.style.setProperty('--slide', slide.toFixed(4));
-    if (narrow.matches) { shrink = toward(shrink, 1 + (fit - 1) * ease(clamp(scrollY / introAt(frame, opening)))); doorway.style.setProperty('--shrink', shrink.toFixed(4)); }
     if (render) {
       if (pointed && pointed !== scene) {
         // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
@@ -207,7 +193,7 @@ export function startDoorway(doorway: HTMLElement) {
   // Where the page is scrolled to decides the sun, the same every time: on the way to or from the writing, no shadow stays.
   const scrolled = () => {
     if (narrow.matches) {
-      const line = doorway.offsetHeight / 0.88 * (0.079 + 0.528 * fit), lit = links.filter((link) => link.getBoundingClientRect().top < line).at(-1);
+      const line = stopAt() + opening.offsetHeight * 0.047, lit = links.filter((link) => link.getBoundingClientRect().top < line).at(-1);
       for (const link of links) link.toggleAttribute('data-lit', link === lit);
       const slug = lit && slugOf(lit) in shadows ? slugOf(lit) : null;
       if (slug !== pointed) { point(slug); return; }
