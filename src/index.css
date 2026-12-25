@@ -1199,8 +1199,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   text-wrap: balance;
 }
 
+/* The door has the first screen to itself, browser bars included. */
 .landing-open {
-  height: 73svh;
+  height: 100svh;
 }
 
 [data-drafting] :is(.landing-open, .landing-writing),
@@ -1224,8 +1225,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   text-decoration: none;
 }
 
-.landing-writing a:hover,
-.landing-writing a:focus-visible { color: var(--bright); }
+.landing-writing a:is(:hover, :focus-visible, [data-lit]) { color: var(--bright); }
 
 .landing-writing small {
   display: block;
@@ -1233,8 +1233,25 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   color: var(--muted);
 }
 
+/* On phones the door stops at the top and the page passes behind it. Each title stops just below it in turn,
+   which is when doorway.ts throws its shadow. */
 @media (max-width: 767px) {
-  .doorway-open { --size: 88svh; }
+  .doorway-open {
+    --size: 88svh;
+    position: sticky;
+    top: calc(var(--size) * -0.17);
+    z-index: 1;
+    margin-bottom: calc(var(--size) * -1);
+    mask-image: linear-gradient(currentcolor 69%, transparent 77%);
+    pointer-events: auto;
+  }
+
+  /* The shell gives up its layer so that the door comes between its header and its text. */
+  [data-page-slug='00-landing']:not([data-drafting]) .site-shell { z-index: auto; }
+  [data-page-slug='00-landing'] .reader-header { position: relative; z-index: 2; }
+
+  .landing-writing { padding-bottom: calc(44svh - 7rem); }
+  .landing-writing :is(h2, a) { scroll-margin-top: 56svh; }
 }
 
 @media (min-width: 768px) {
@@ -1285,17 +1302,22 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 /* The door, the intro and the writing each hold the page. doorway.ts sets data-stops once home has scrolled itself in. */
 [data-stops] body:not([data-drafting]) {
-  :is(.landing-open, .landing-writing) { scroll-snap-align: start; scroll-snap-stop: always; }
-  .reader-content, .reader-footer { scroll-snap-align: end; scroll-snap-stop: always; }
+  .landing-open { scroll-snap-align: start; scroll-snap-stop: always; }
+  .reader-content { scroll-snap-align: end; scroll-snap-stop: always; }
   .landing-open { scroll-margin-top: 6rem; }
 }
 
 @media (max-width: 767px) {
   [data-stops]:not(:has([data-drafting])) { scroll-snap-type: y proximity; }
+  [data-stops] .landing-writing :is(h2, a) { scroll-snap-align: start; }
 }
 
 @media (min-width: 768px) {
-  [data-stops] body:not([data-drafting]) .article-frame { scroll-snap-type: y mandatory; }
+  [data-stops] body:not([data-drafting]) {
+    .article-frame { scroll-snap-type: y mandatory; }
+    .landing-writing { scroll-snap-align: start; scroll-snap-stop: always; }
+    .reader-footer { scroll-snap-align: end; scroll-snap-stop: always; }
+  }
 }
 
 /* Between pages the doorway travels from where it was to where it is going. generate-site.mjs opts in, inline:
