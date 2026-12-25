@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 
@@ -17,6 +19,9 @@ export const aliases = {
 
 export const escapeHtml = (value) => String(value).replace(/[&<>'"]/g,
   (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+
+// A picture's address changes with its content, so that nobody is shown one saved from before.
+export const versioned = (file) => `${file}?v=${createHash('sha256').update(readFileSync(new URL(`../public${file}`, import.meta.url))).digest('hex').slice(0, 8)}`;
 
 export function textContent(node) {
   if (node.type === 'html' || node.type === 'image') return '';
@@ -94,7 +99,9 @@ export function structuredData(document, documents) {
 }
 
 export function headMetadata(document, documents) {
-  const image = document.metadata.image && new URL(document.metadata.image, site.url).href;
+  // Links to a page show its own image, else its doorway card (npm run doorway), else home's.
+  const card = [document.slug, 'daylight'].map((name) => `/doorway/${name}.card.jpg`).find((file) => existsSync(new URL(`../public${file}`, import.meta.url)));
+  const image = new URL(document.metadata.image || versioned(card), site.url).href;
   return `<meta name="description" content="${escapeHtml(document.description)}" />
     <meta name="author" content="${site.author}" />
     <link rel="canonical" href="${document.url}" />
@@ -107,9 +114,12 @@ export function headMetadata(document, documents) {
     <meta property="og:title" content="${escapeHtml(document.title)}" />
     <meta property="og:description" content="${escapeHtml(document.description)}" />
     <meta property="og:url" content="${document.url}" />
-    <meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:creator" content="@injaneity" />
-    ${image ? `<meta property="og:image" content="${escapeHtml(image)}" />` : ''}
+    <meta property="og:image" content="${escapeHtml(image)}" />${document.metadata.image ? '' : `
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A dark passage with daylight falling through a doorway" />`}
     <script type="application/ld+json">${structuredData(document, documents)}</script>`;
 }
 

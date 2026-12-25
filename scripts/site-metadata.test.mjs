@@ -99,3 +99,13 @@ test('metadata strips inline formatting and safely embeds titles with HTML synta
   assert.equal(json.includes('</script>'), false);
   assert.equal(JSON.parse(json)['@graph'][2].name, doc.title);
 });
+
+test('every page has a picture for links to it, and doorway pictures are addressed by content', async () => {
+  for (const [route, html] of htmlByRoute) {
+    const image = new URL(html.match(/<meta property="og:image" content="([^"]+)"/)[1]);
+    assert.ok((await stat(path.join(dist, decodeURIComponent(image.pathname)))).size > 0, route);
+    assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image" />'), route);
+    for (const [, picture] of html.matchAll(/src="(\/doorway\/[^"]+)"/g)) assert.match(picture, /\?v=[\da-f]{8}$/);
+  }
+  assert.match(htmlByRoute.get('/'), /og:image" content="https:\/\/zanechee\.dev\/doorway\/daylight\.card\.jpg\?v=/);
+});

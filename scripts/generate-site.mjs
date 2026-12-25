@@ -6,7 +6,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
-import { aliases, describeDocument, discoveryFiles, escapeHtml, headMetadata, postsByDate, renderPostIndex, site } from './site-metadata.mjs';
+import { aliases, describeDocument, discoveryFiles, escapeHtml, headMetadata, postsByDate, renderPostIndex, site, versioned } from './site-metadata.mjs';
 import { parseFrontmatter, formatDate, renderMarkdown, ditherFilter, visit } from '../src/lib/markdown.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,7 +39,7 @@ async function assetTags() {
 // an article without one yet gets plain daylight.
 const doorwayDir = path.join(root, 'public/doorway');
 const shadowOf = (document) => (existsSync(path.join(doorwayDir, `${document.slug}.webp`)) ? document.slug : null);
-const doorway = (className, picture) => `<div class="doorway ${className}" aria-hidden="true"><div class="doorway-picture"><img src="/doorway/${picture}.webp" alt="" width="1000" height="1000" fetchpriority="high"></div></div>`;
+const doorway = (className, picture) => `<div class="doorway ${className}" aria-hidden="true"><div class="doorway-picture"><img src="${versioned(`/doorway/${picture}.webp`)}" alt="" width="1000" height="1000" fetchpriority="high"></div></div>`;
 const landingWriting = (documents) => `<nav class="landing-writing" aria-labelledby="landing-writing"><h2 id="landing-writing">Writing</h2>${postsByDate(documents).map((post) => {
   return `<a href="${post.href}">${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`;
 }).join('')}</nav>`;
