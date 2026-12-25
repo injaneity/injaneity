@@ -76,7 +76,7 @@ test('every article opens with a doorway picture that exists, and home links to 
   for (const [route, html] of htmlByRoute) {
     if (!html.includes('"@type":"BlogPosting"')) continue;
     const picture = html.match(/<div class="doorway doorway-top"[^]*?<img src="([^"]+)"/)?.[1];
-    assert.ok(picture && (await stat(path.join(dist, picture))).isFile(), `${route}: doorway picture`);
+    assert.ok(picture && (await stat(path.join(dist, picture.split('?')[0]))).isFile(), `${route}: doorway picture`);
     assert.ok(home.match(/<nav class="landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
   }
 });
@@ -98,4 +98,14 @@ test('metadata strips inline formatting and safely embeds titles with HTML synta
   const json = structuredData(doc, [doc]);
   assert.equal(json.includes('</script>'), false);
   assert.equal(JSON.parse(json)['@graph'][2].name, doc.title);
+});
+
+test('every page has a picture for links to it, and doorway pictures are addressed by content', async () => {
+  for (const [route, html] of htmlByRoute) {
+    const image = new URL(html.match(/<meta property="og:image" content="([^"]+)"/)[1]);
+    assert.ok((await stat(path.join(dist, decodeURIComponent(image.pathname)))).size > 0, route);
+    assert.ok(html.includes('<meta name="twitter:card" content="summary_large_image" />'), route);
+    for (const [, picture] of html.matchAll(/src="(\/doorway\/[^"]+)"/g)) assert.match(picture, /\?v=[\da-f]{8}$/);
+  }
+  assert.match(htmlByRoute.get('/'), /og:image" content="https:\/\/zanechee\.dev\/doorway\/daylight\.card\.jpg\?v=/);
 });
