@@ -8,9 +8,22 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (t: number) => t * t * (3 - 2 * t);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// What scrolls: the article frame on wide screens, the page itself on narrow ones.
+const boxOf = (frame: HTMLElement) => (getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!);
+
+// A visit or a refresh starts at the door. Coming back from an article returns to where the reader was.
+function returnTo(frame: HTMLElement) {
+  history.scrollRestoration = 'manual';
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  // Without storage, or with it full, coming back starts at the door too.
+  const attempt = (work: () => void) => { try { work(); } catch { /* nothing kept */ } };
+  if (visit?.type === 'back_forward') attempt(() => { boxOf(frame).scrollTop = Number(sessionStorage.getItem('doorway')); });
+  addEventListener('pagehide', () => attempt(() => sessionStorage.setItem('doorway', String(boxOf(frame).scrollTop))));
+}
+
 // Hold a moment and then scroll to the intro. Anything the reader does ends it for good.
 function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
-  const box = getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!;
+  const box = boxOf(frame);
   const intro = opening.nextElementSibling!.getBoundingClientRect();
   if (box.scrollTop > 1 || location.hash || document.body.hasAttribute('data-drafting')) { done(); return; }
   // Far enough to show the whole intro, but never past its first line.
@@ -19,10 +32,10 @@ function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
   const stop = new AbortController();
   stop.signal.addEventListener('abort', done);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) addEventListener(type, () => stop.abort(), { passive: true, capture: true, signal: stop.signal });
-  let spent = -900, time = 0, at = box.scrollTop;
+  let spent = -1100, time = 0, at = box.scrollTop;
   const step = (now: number) => {
     // A position we did not set means something else is scrolling: a scrollbar, a restored visit, a link.
-    if (Math.abs(box.scrollTop - at) > 2 || document.body.hasAttribute('data-drafting')) stop.abort();
+    if (Math.abs(box.scrollTop - at) > 24 || document.body.hasAttribute('data-drafting')) stop.abort();
     if (stop.signal.aborted) return;
     spent += time ? Math.min(50, now - time) : 0;
     time = now;
@@ -67,15 +80,25 @@ function holdStops(frame: HTMLElement, sections: HTMLElement[]) {
   }, { passive: false });
 }
 
-export async function startDoorway(doorway: HTMLElement) {
+export function startDoorway(doorway: HTMLElement) {
   const picture = doorway.querySelector<HTMLElement>('.doorway-picture')!;
   const canvas = document.createElement('canvas');
   const frame = document.querySelector<HTMLElement>('.article-frame')!, opening = document.querySelector<HTMLElement>('.landing-open')!;
-  const render = await createLight(canvas).catch(() => null);
-  render?.lost.then(() => canvas.remove());
+  let render: Awaited<ReturnType<typeof createLight>> = null;
   let scene = '', day = 1, slide = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0, detail = 1, warm = 0;
+
+  // Some phone browsers change the height of the screen as their bars hide. Keep the first one until the phone is turned.
+  let width = 0;
+  const measure = () => {
+    if (innerWidth === width) return;
+    width = innerWidth;
+    document.documentElement.style.removeProperty('--screen');
+    if (matchMedia('(max-width: 767px)').matches && opening.offsetHeight) document.documentElement.style.setProperty('--screen', `${opening.offsetHeight}px`);
+  };
+  measure();
+  returnTo(frame);
 
   // Screens scrolled. The article frame scrolls on wide screens, the page itself on narrow ones.
   const passed = () => (frame.scrollTop || scrollY) / (opening.offsetHeight || innerHeight);
@@ -161,7 +184,9 @@ export async function startDoorway(doorway: HTMLElement) {
   };
   frame.addEventListener('scroll', scrolled, { passive: true });
   addEventListener('scroll', scrolled, { passive: true });
-  addEventListener('resize', go);
+  addEventListener('resize', () => { measure(); go(); });
   go();
+  // Nothing waits for the light: until it is ready the picture in the page moves on its own.
+  createLight(canvas).then((light) => { render = light; light?.lost.then(() => { render = null; canvas.remove(); }); go(); }, () => {});
   arrive(frame, opening, () => holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, document.querySelector<HTMLElement>('.landing-writing')!]));
 }

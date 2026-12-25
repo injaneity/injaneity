@@ -1138,6 +1138,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 /* The doorway. */
+:root { --screen: 100svh; }
+
 .doorway {
   --size: 100svh;
   overflow: hidden;
@@ -1201,7 +1203,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 /* The door has the first screen to itself, browser bars included. */
 .landing-open {
-  height: 100svh;
+  height: var(--screen);
 }
 
 [data-drafting] :is(.landing-open, .landing-writing),
@@ -1234,10 +1236,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 /* On phones the door stops at the top and the page passes behind it. Each title stops just below it in turn,
-   which is when doorway.ts throws its shadow. */
+   which is when doorway.ts throws its shadow. It also sets --screen, so that nothing resizes when the browser's bars hide. */
 @media (max-width: 767px) {
   .doorway-open {
-    --size: 88svh;
+    --size: calc(var(--screen) * 0.88);
     position: sticky;
     top: calc(var(--size) * -0.17);
     z-index: 1;
@@ -1250,8 +1252,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   [data-page-slug='00-landing']:not([data-drafting]) .site-shell { z-index: auto; }
   [data-page-slug='00-landing'] .reader-header { position: relative; z-index: 2; }
 
-  .landing-writing { padding-bottom: calc(44svh - 7rem); }
-  .landing-writing :is(h2, a) { scroll-margin-top: 56svh; }
+  .landing-writing { padding-bottom: calc(var(--screen) * 0.44 - 7rem); }
+  .landing-writing :is(h2, a) { scroll-margin-top: calc(var(--screen) * 0.56); }
 }
 
 @media (min-width: 768px) {
