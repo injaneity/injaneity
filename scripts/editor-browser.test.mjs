@@ -282,3 +282,28 @@ test('home scrolls itself to the intro, unless the reader scrolls first', async 
   assert.equal(await place(page), left);
   assert.ok(left < 700);
 });
+
+test('only resting on a title changes the shadow, and scrolling gives the light back to the sun', async t => {
+  const { page } = await setup(t, { owner: false });
+  const doorway = page.locator('.doorway-open'), titles = page.locator('.landing-writing a');
+  const writing = () => page.evaluate(() => document.querySelector('.landing-writing').scrollIntoView());
+  await page.keyboard.press('Shift');
+  await writing();
+  const [first, second] = [await titles.nth(0).boundingBox(), await titles.nth(1).boundingBox()];
+  await page.mouse.move(second.x + second.width + 30, second.y + 15, { steps: 3 });
+  await page.waitForTimeout(250);
+  assert.equal(await doorway.getAttribute('data-shadow'), null);
+  await page.evaluate(() => { window.shadows = []; new MutationObserver(() => window.shadows.push(document.querySelector('.doorway-open').dataset.shadow)).observe(document.querySelector('.doorway-open'), { attributeFilter: ['data-shadow'] }); });
+  await page.mouse.move(second.x + 20, second.y + 15);
+  await page.mouse.move(first.x + 20, first.y + 15, { steps: 2 });
+  await page.waitForTimeout(250);
+  await page.mouse.move(1000, 600, { steps: 3 });
+  await page.waitForTimeout(250);
+  const slug = (await titles.nth(0).getAttribute('href')).replaceAll('/', '');
+  assert.deepEqual(await page.evaluate(() => window.shadows), [slug]);
+  await page.evaluate(() => { document.querySelector('.article-frame').scrollTop = innerHeight; });
+  await expect(doorway).toHaveAttribute('data-shadow', '');
+  await writing();
+  await page.waitForTimeout(250);
+  assert.equal(await doorway.getAttribute('data-shadow'), '');
+});
