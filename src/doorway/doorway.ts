@@ -7,8 +7,6 @@ import shadows, { between, daylight, sceneOf } from './shadows';
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (t: number) => t * t * (3 - 2 * t);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Phones get a picture with fewer pixels, and light that takes a few frames to bounce.
-const small = matchMedia('(pointer: coarse)').matches;
 
 // Hold a moment and then scroll to the intro. Anything the reader does ends it for good.
 function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
@@ -117,19 +115,19 @@ export async function startDoorway(doorway: HTMLElement) {
       shown = step(shown, 1, 1600);
       moved = step(moved, 1, 1100);
       if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown), ease(moved));
-      const box = picture.getBoundingClientRect(), first = warm < 8 && box.width > 0, share = small && !first ? 4 : 1;
+      const box = picture.getBoundingClientRect(), first = warm < 8 && box.width > 0;
       // A device that cannot keep up gets fewer pixels, a step at a time, and never a queue of frames.
       if (render.busy()) { if (++late > 5 && detail > 0.6) { detail *= 0.8; late = 0; } }
       // Nothing to draw while the editor hides it, or while it is scrolled away.
       else if (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200)) {
-        const size = Math.min(1200, Math.round(box.width * Math.min(devicePixelRatio || 1, small ? 1.25 : 2) * detail)) || 1;
+        const size = Math.min(1200, Math.round(box.width * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
         if (canvas.width !== size) canvas.width = canvas.height = size;
-        render({ ...daylight(sun), ...behind, day: ease(day) }, { share, sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });
+        render({ ...daylight(sun), ...behind, day: ease(day) }, { sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });
         // Shown once the light has had time to bounce; until then the picture in the page stands in.
         if (first && ++warm === 8) picture.append(canvas);
       }
       // Light bounces once a frame, so let the last few settle.
-      if (moving || first) { settle = 8 * share; moving = true; } else if (settle-- > 0) moving = true;
+      if (moving || first) { settle = 8; moving = true; } else if (settle-- > 0) moving = true;
     }
     if (moving) requestAnimationFrame(tick); else { running = false; time = 0; }
   };
