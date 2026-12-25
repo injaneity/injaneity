@@ -31,7 +31,7 @@ All routes are handled by a single `ReaderPage` component:
 - **Landing Page**: `/` → loads `src/content/00-landing.md`
 - **Dynamic Routes**: `/:slug` → loads `src/content/{slug}.md`
 
-Markdown files live in `src/content/` and are loaded dynamically using Vite's `?raw` import (see `src/lib/markdown.ts`). Files support optional YAML-ish frontmatter (`title`, `created`, `modified`) which drives the published/updated date display.
+Markdown files live in `src/content/` and are loaded dynamically using Vite's `?raw` import (see `src/lib/markdown.ts`). Files support optional YAML-ish frontmatter (`title`, `created`, `modified`) which drives the published/updated date display. `hidden: true` keeps an article out of home, the writing page, the feed, the sitemap and `llms.txt`; its page still works.
 
 ### Component Architecture
 

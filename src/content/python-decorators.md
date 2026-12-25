@@ -2,6 +2,7 @@
 created: 2026-02-20
 category: Python
 description: How Python decorators wrap functions, return inner functions, and forward arguments with args and kwargs, explained through code examples.
+hidden: true
 ---
 
 # Python Decorators

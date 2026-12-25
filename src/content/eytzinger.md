@@ -4,6 +4,7 @@ category: Algorithms
 description: How Eytzinger layout stores a binary search tree in breadth-first order to improve cache locality, with implementation examples and tradeoffs.
 image: /images/eytzinger.png
 modified: 2026-02-20
+hidden: true
 ---
 
 # Eytzinger Layout

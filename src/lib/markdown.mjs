@@ -31,6 +31,7 @@ function parseFrontmatter(raw) {
       kind: metadata.kind,
       category: metadata.category,
       image: metadata.image,
+      hidden: metadata.hidden === 'true',
       created: metadata.created || metadata.created_at || metadata.date || metadata.published,
       modified: metadata.modified || metadata.updated || metadata.updated_at || metadata.last_modified,
     },

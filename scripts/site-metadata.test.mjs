@@ -8,6 +8,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const dist = path.join(root, 'dist');
 const files = (await readdir(path.join(root, 'src/content'))).filter((file) => file.endsWith('.md'));
 const routes = files.map((file) => file === '00-landing.md' ? '/' : `/${file.slice(0, -3)}/`);
+// Hidden articles keep their page and are listed nowhere.
+const hidden = new Set((await Promise.all(files.map(async (file) => /^hidden: true$/m.test((await readFile(path.join(root, 'src/content', file), 'utf8')).split('\n---')[0]) && `/${file.slice(0, -3)}/`))).filter(Boolean));
 const htmlByRoute = new Map(await Promise.all(routes.map(async (route) => [route, await readFile(path.join(dist, route, 'index.html'), 'utf8')])));
 const decode = (value) => value.replace(/&#x([\da-f]+);|&#(\d+);|&amp;|&quot;|&apos;|&lt;|&gt;/gi,
   (match, hex, decimal) => hex ? String.fromCodePoint(parseInt(hex, 16)) : decimal ? String.fromCodePoint(Number(decimal)) : ({ '&amp;': '&', '&quot;': '"', '&apos;': "'", '&lt;': '<', '&gt;': '>' }[match]));
@@ -34,7 +36,7 @@ test('every markdown page has a canonical URL, description, parseable entity gra
   }
 });
 
-test('all local pages are reachable by following HTML links from the homepage', async () => {
+test('all local pages that are not hidden are reachable by following HTML links from the homepage', async () => {
   const visited = new Set();
   const pending = ['/'];
   while (pending.length) {
@@ -52,7 +54,7 @@ test('all local pages are reachable by following HTML links from the homepage', 
       }
     }
   }
-  assert.deepEqual([...visited].sort(), [...routes].sort());
+  assert.deepEqual([...visited].sort(), routes.filter((route) => !hidden.has(route)).sort());
 });
 
 test('writing, RSS, sitemap, and llms index cover the same published source files', async () => {
@@ -60,6 +62,10 @@ test('writing, RSS, sitemap, and llms index cover the same published source file
   const llms = await readFile(path.join(dist, 'llms.txt'), 'utf8');
   const feed = await readFile(path.join(dist, 'feed.xml'), 'utf8');
   for (const [route, html] of htmlByRoute) {
+    if (hidden.has(route)) {
+      for (const list of [sitemap, llms, feed, htmlByRoute.get('/writing/'), htmlByRoute.get('/')]) assert.ok(!list.includes(route), `${route}: hidden but listed`);
+      continue;
+    }
     assert.ok(sitemap.includes(`<loc>${site.url}${route}</loc>`), route);
     assert.ok(llms.includes(`](${site.url}${route})`), route);
     if (html.includes('"@type":"BlogPosting"')) {
@@ -71,13 +77,13 @@ test('writing, RSS, sitemap, and llms index cover the same published source file
   assert.equal((await readFile(path.join(dist, 'robots.txt'), 'utf8')).includes('Disallow: /'), false);
 });
 
-test('every article opens with a doorway picture that exists, and home links to all of them', async () => {
+test('every article opens with a doorway picture that exists, and home links to all that are not hidden', async () => {
   const home = htmlByRoute.get('/');
   for (const [route, html] of htmlByRoute) {
     if (!html.includes('"@type":"BlogPosting"')) continue;
     const picture = html.match(/<div class="doorway doorway-top"[^]*?<img src="([^"]+)"/)?.[1];
     assert.ok(picture && (await stat(path.join(dist, picture.split('?')[0]))).isFile(), `${route}: doorway picture`);
-    assert.ok(home.match(/<nav class="landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
+    if (!hidden.has(route)) assert.ok(home.match(/<nav class="landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
   }
 });
 
