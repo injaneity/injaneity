@@ -1167,6 +1167,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   height: var(--size);
 }
 
+/* A little above centre, so the light on the floor ends before the menu. */
+.doorway-open .doorway-picture { top: calc(var(--size) * -0.06); }
+
 /* On an article it sits at the top, cropped to the door and the light it throws on the floor. */
 .doorway-top {
   --size: min(68svh, 40rem);
@@ -1196,7 +1199,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .landing-open {
-  height: 84svh;
+  height: 79svh;
 }
 
 [data-drafting] :is(.landing-open, .landing-writing),

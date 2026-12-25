@@ -1,8 +1,8 @@
 // The doorway on the home page: scrolling slides it right and moves the sun behind the wall;
-// pointing at an article throws that article's shadow. Left alone, the page scrolls itself to the intro.
+// pointing at an article throws that article's shadow, and pointing at another rearranges what throws it. Left alone, the page scrolls itself to the intro.
 // The light is live (light.ts). Without WebGPU the picture in the page stays, and still slides.
-import { createLight } from './light';
-import shadows, { sceneOf } from './shadows';
+import { createLight, type Scene } from './light';
+import shadows, { between, daylight, sceneOf } from './shadows';
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -37,7 +37,8 @@ export async function startDoorway(doorway: HTMLElement) {
   const frame = document.querySelector<HTMLElement>('.article-frame')!, opening = document.querySelector<HTMLElement>('.landing-open')!;
   const render = await createLight(canvas).catch(() => null);
   render?.lost.then(() => canvas.remove());
-  let scene = 'daylight', level = 1, slide = 0, sun = 0, shown = 0, pointed: string | null = null;
+  let scene = '', day = 1, slide = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
+  let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0;
 
   const tick = (now: number) => {
@@ -61,15 +62,21 @@ export async function startDoorway(doorway: HTMLElement) {
     doorway.style.setProperty('--slide', slide.toFixed(4));
     if (render) {
       if (pointed && passed < height * 0.5) pointed = null;
-      // One light goes down before the next comes up.
-      const next = pointed ?? 'daylight';
-      level = step(level, next === scene ? 1 : 0, 260);
-      if (next !== scene && (level === 0 || calm)) { scene = next; shown = 0; moving = true; }
-      if (scene !== 'daylight') shown = step(shown, 1, 1600);
+      if (pointed && pointed !== scene) {
+        // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
+        shown = day === 1 ? 0 : 1;
+        moved = 1 - shown;
+        before = behind;
+        scene = pointed;
+      }
+      day = step(day, pointed ? 0 : 1, 700);
+      shown = step(shown, 1, 1600);
+      moved = step(moved, 1, 1100);
+      if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown), ease(moved));
       const size = Math.min(1200, Math.round(picture.clientWidth * Math.min(devicePixelRatio || 1, 2)));
       if (size && canvas.width !== size) canvas.width = canvas.height = size;
       const first = !canvas.isConnected;
-      render({ ...sceneOf(scene, scene === 'daylight' ? sun : shown), level: ease(level) }, first ? 8 : 1);
+      render({ ...daylight(sun), ...behind, day: ease(day) }, first ? 8 : 1);
       if (first) picture.append(canvas);
       // Light bounces once a frame, so let the last few settle.
       if (moving) settle = 8; else if (settle-- > 0) moving = true;

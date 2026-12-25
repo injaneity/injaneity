@@ -4,9 +4,9 @@
 // could really have, with soft edges. The link to the article should land on second thought.
 //
 // `t` runs 0 → 1 as the light settles. `lamps` are { at: [dx, dy], light: [r, g, b], soft }.
-// `boards` are [left, right, bottom, top] in metres where the shadow falls on the far wall: 0 is the
+// `open` is the opening the light comes through, if it is not simply open, and `boards` are what stands in it: [left, right, bottom, top] in metres where the shadow falls on the far wall: 0 is the
 // middle, about ±1.6 is visible, the floor line is 0 and the lintel about 2.7. Below 0 falls on the floor.
-import type { Scene } from './light';
+import { EVERYTHING, type Scene } from './light';
 
 type Rgb = [number, number, number];
 const FAR = 30;
@@ -15,9 +15,6 @@ const from = (a: number, b: number, t: number) => a + (b - a) * ease(t);
 const DAY: Rgb = [1, 0.93, 0.82], WARM: Rgb = [1, 0.8, 0.56], LATE: Rgb = [1, 0.66, 0.38], COOL: Rgb = [0.72, 0.88, 1], ROSE: Rgb = [1, 0.72, 0.66];
 const lit = (light: Rgb, k = 1) => light.map((v) => v * k);
 const lamp = (light: number[], at = [0, 0], soft = 0.02) => ({ at, light, soft });
-
-// Everything dark except one rectangle.
-const opening = (l: number, r: number, b: number, t: number) => [[-FAR, l, -FAR, FAR], [r, FAR, -FAR, FAR], [l, r, t, FAR], [l, r, -FAR, b]];
 
 function tree(t: number) {
   const cell = 0.062, filled = new Map<number, number[][]>();
@@ -47,7 +44,7 @@ const shadows: Record<string, (t: number) => Scene> = {
   // Two weak lights, bright only where they fall on the same place.
   'astra-is-a-superhuman-model-in-the-hands-of-neon': (t) => ({
     lamps: [lamp(lit(ROSE, 0.62), [from(-0.17, -0.055, t), 0.012], 0.016), lamp(lit(COOL, 0.62), [from(0.17, 0.055, t), -0.012], 0.016)],
-    boards: opening(-0.72, 0.72, -0.9, 2.05),
+    open: [-0.72, 0.72, -0.9, 2.05],
   }),
   // A shutter: every slat opens at the same moment.
   'batching-parallelism-computer-use': (t) => ({
@@ -66,14 +63,15 @@ const shadows: Record<string, (t: number) => Scene> = {
   // One plain window.
   'the-future-is-html': (t) => {
     const x = from(-0.7, 0, t);
-    return { lamps: [lamp(lit(DAY, 1.1), [0, 0], 0.016)], boards: [...opening(x - 0.85, x + 0.85, 0.45, 2.3), [x - 0.045, x + 0.045, 0.45, 2.3], [x - 0.85, x + 0.85, 1.42, 1.5]] };
+    return { lamps: [lamp(lit(DAY, 1.1), [0, 0], 0.016)], open: [x - 0.85, x + 0.85, 0.45, 2.3], boards: [[x - 0.045, x + 0.045, 0.45, 2.3], [x - 0.85, x + 0.85, 1.42, 1.5]] };
   },
   // An opening with another opening wrapped around it.
   'python-decorators': (t) => {
     const g = from(0.02, 0.3, t), [l, r, b, h] = [-0.48, 0.48, 0.62, 1.95], w = 0.2;
     return {
       lamps: [lamp(lit(WARM, 1.1), [0, 0], 0.015)],
-      boards: [...opening(l - w - g, r + w + g, b - w - g, h + w + g), [l - w, l, b - w, h + w], [r, r + w, b - w, h + w], [l, r, h, h + w], [l, r, b - w, b]],
+      open: [l - w - g, r + w + g, b - w - g, h + w + g],
+      boards: [[l - w, l, b - w, h + w], [r, r + w, b - w, h + w], [l, r, h, h + w], [l, r, b - w, b]],
     };
   },
   // A plinth with nothing on it.
@@ -89,4 +87,24 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] -
 // The sun behind the wall crosses the roof light, from white to amber.
 export const daylight = (t: number): Scene => ({ sun: [0.42 - 0.525 * t, 1, -0.17], tint: mix([1, 0.93, 0.82], [1, 0.42, 0.1], Math.min(1, t * 1.25)) });
 export const sceneOf = (name: string, t: number) => (shadows[name] ?? daylight)(t);
+
+// On the way from one arrangement to another the opening widens or narrows and the pieces slide into place.
+// Where there are more of one than the other they split or join; with nothing to become, they thin away.
+const inOrder = (boards: number[][] = []) => boards
+  .map(([l, r, b, t]) => [Math.max(l, -3), Math.min(r, 3), Math.max(b, -1.9), Math.min(t, 3.8)])
+  .sort((a, b) => a[2] + a[3] - b[2] - b[3] || a[0] - b[0]);
+const thin = (boards: number[][]) => boards.map(([l, r, b, t]) => (r - l < t - b ? [(l + r) / 2, (l + r) / 2, b, t] : [l, r, (b + t) / 2, (b + t) / 2]));
+const pair = ({ lamps = [] }: Scene) => (lamps.length === 1 ? [0, 1].map(() => ({ ...lamps[0], light: lit(lamps[0].light as Rgb, 0.5) })) : lamps);
+export function between(a: Scene, b: Scene, t: number): Scene {
+  if (t >= 1) return b;
+  let [from, to] = [inOrder(a.boards), inOrder(b.boards)];
+  if (!from.length) from = thin(to);
+  if (!to.length) to = thin(from);
+  const [old, next] = [pair(a), pair(b)], count = Math.max(from.length, to.length);
+  return {
+    lamps: next.map((lamp, i) => ({ at: mix(old[i].at, lamp.at, t), light: mix(old[i].light, lamp.light, t), soft: mix([old[i].soft], [lamp.soft], t)[0] })),
+    open: mix(a.open ?? EVERYTHING, b.open ?? EVERYTHING, t),
+    boards: Array.from({ length: count }, (_, i) => mix(from[Math.floor((i * from.length) / count)], to[Math.floor((i * to.length) / count)], t)),
+  };
+}
 export default shadows;

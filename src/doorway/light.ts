@@ -5,13 +5,15 @@
 // so it is swept once, and moving a lamp or a shadow only means looking the surfaces up again.
 const G = [30, 41, 75], K = 192, CELL = 0.8 / 3; // 27 cm cells: x -4…4, y 0…11, z -2…18
 
-export type Scene = { sun?: number[]; tint?: number[]; lamps?: { at: number[]; light: number[]; soft: number }[]; boards?: number[][]; level?: number };
+export const EVERYTHING = [-3, 3, -1.9, 3.8]; // an opening wider than the door can show
+
+export type Scene = { sun?: number[]; tint?: number[]; lamps?: { at: number[]; light: number[]; soft: number }[]; open?: number[]; boards?: number[][]; day?: number }; // day: 1 is the sun alone, 0 the lamps alone
 
 const shader = /* wgsl */ `
 const G = vec3i(${G.join()}); const K = ${K}; const CELL = ${CELL};
 const DOOR = .8; const LINTEL = 2.15; const FAR = 18.;
 const L0 = vec3f(-3.4, 1.6, 8.7);
-struct Scene { res: vec2f, boards: f32, lamps: f32, sun: vec4f, tint: vec4f, at: array<vec4f, 2>, light: array<vec4f, 2> }
+struct Scene { res: vec2f, boards: f32, day: f32, sun: vec4f, tint: vec4f, at: array<vec4f, 2>, light: array<vec4f, 2> }
 @group(0) @binding(0) var<uniform> S: Scene;
 @group(0) @binding(1) var<storage, read> boards: array<vec4f>;
 @group(0) @binding(2) var<storage, read_write> seen: array<u32>;     // per cell and direction: the surface in sight
@@ -42,16 +44,17 @@ fn band(x: f32, a: f32, b: f32, w: f32) -> f32 { return smoothstep(a - w, a + w,
 
 fn direct(p: vec3f, n: vec3f) -> vec3f {
   var e = vec3f(0);
-  if (S.lamps == 0.) {
+  if (S.day > 0.) {
     let sun = normalize(S.sun.xyz); let s = (11.4 - p.y) / sun.y; let q = p + sun * s; let top = q + sun * .6 / sun.y; let w = .007 * s;
-    e = S.tint.rgb * 15. * max(dot(n, sun), 0.) * band(q.z, 16.2, 18.2, w) * band(top.x, -4., 4., w);
+    e = S.tint.rgb * 15. * S.day * max(dot(n, sun), 0.) * band(q.z, 16.2, 18.2, w) * band(top.x, -4., 4., w);
     for (var i = 0; i < 6; i++) {
       let v = vec3f(f32(i % 3) * 2.67 - 2.67, 11.4, 16.65 + .9 * f32(i / 3)) - p; let d = length(v); let c = max(dot(v, n) / d, 0.);
-      e += min(c * v.y / d * 14.4 / (3.14 * d * d), 4.) / 6. * vec3f(1.05, 1.26, 1.53);
+      e += min(c * v.y / d * 14.4 / (3.14 * d * d), 4.) / 6. * S.day * vec3f(1.05, 1.26, 1.53);
     }
-    return e;
+    e *= 3.52; // the sun is let in brighter than the lamps
   }
-  for (var i = 0; i < i32(S.lamps); i++) {
+  if (S.day == 1.) { return e; }
+  for (var i = 0; i < 2; i++) {
     let v = S.at[i].xyz - p; let d = length(v); let q = p + v * (10.1 - p.z) / v.z;
     let w = L0 + (q - L0) * (FAR - L0.z) / (10.1 - L0.z);
     let k = textureSampleLevel(stencils, linear, (w.xy + vec2f(2.8, 1.8)) / 5.6, 0.).r * step(10.1, p.z);
@@ -105,7 +108,7 @@ fn cellOf(i: u32) -> vec3i { let j = i32(i); return vec3i(j % G.x, (j / G.x) % G
     let out = facing(f); if (!solid(c + vec3i(out))) { continue; }
     let p = middle(c) + out * CELL * .49; var e = air[index(c) * 6 + (f ^ 1)].rgb;
     if (p.z > 8.) { e += direct(p, -out); }
-    var grey = .45; if (f == 3) { grey = .29; } if (S.lamps > 0. && p.z > 8. && f != 3 && f != 4) { grey = .08; }
+    var grey = .45; if (f == 3) { grey = .29; } if (p.z > 8. && f != 3 && f != 4) { grey = mix(.08, .45, S.day); }
     if (p.z < -1.7) { grey = 0.; }
     glow[index(c) * 6 + f] = vec4f(e * grey, 0.);
   }
@@ -189,7 +192,7 @@ fn arriving(h: Hit, near: bool) -> vec3f {
     }
     c = mix(c, seen, shine);
   } else { c *= vec3f(.56, .545, .52) * concrete(select(h.p.xy, h.p.zy, abs(h.n.x) > .5), true); }
-  c *= select(1.25, 4.4, S.lamps == 0.) * S.sun.w;
+  c *= 1.25;
   c = c * (1. + c / 9.) / (1. + c * .82);
   c = max(pow(clamp(c, vec3f(0), vec3f(1)), vec3f(1. / 2.2)) - .035, vec3f(0)) / .965;
   let u = abs(uv - .5);
@@ -225,14 +228,15 @@ export async function createLight(canvas: HTMLCanvasElement) {
   let swept = false;
 
   const render = (scene: Scene, bounces = 1) => {
-    const { sun = [0, 1, 0], tint = [0, 0, 0], lamps = [], boards: list = [], level = 1 } = scene;
+    const { sun = [0, 1, 0], tint = [0, 0, 0], lamps = [], open: [l, r, b, t] = EVERYTHING, boards: pieces = [], day = lamps.length ? 0 : 1 } = scene;
+    const list = [[-30, l, -30, 30], [r, 30, -30, 30], [l, r, t, 30], [l, r, -30, b], ...pieces];
     const at = [0, 1].flatMap((i) => (lamps[i] ? [-3.4 + lamps[i].at[0], 1.6 + lamps[i].at[1], 8.7, lamps[i].soft] : [0, 0, 0, 0]));
-    const colour = [0, 1].flatMap((i) => (lamps[i] ? [...lamps[i].light.map((v) => v * 3.1), 0] : [0, 0, 0, 0]));
-    device.queue.writeBuffer(uniform, 0, new Float32Array([canvas.width, canvas.height, list.length, lamps.length, ...sun, level, ...tint, 0, ...at, ...colour]));
-    if (list.length) device.queue.writeBuffer(boards, 0, new Float32Array(list.flat()));
+    const colour = [0, 1].flatMap((i) => (lamps[i] ? [...lamps[i].light.map((v) => v * 3.1 * (1 - day)), 0] : [0, 0, 0, 0]));
+    device.queue.writeBuffer(uniform, 0, new Float32Array([canvas.width, canvas.height, list.length, day, ...sun, 0, ...tint, 0, ...at, ...colour]));
+    device.queue.writeBuffer(boards, 0, new Float32Array(list.flat()));
     const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
     if (!swept) { sweep(pass); pass.dispatchWorkgroups(groups, 64, K / 64); swept = true; }
-    if (lamps.length) for (const cut of [outline, soften]) { cut(pass); pass.dispatchWorkgroups(32, 32); }
+    if (day < 1) for (const cut of [outline, soften]) { cut(pass); pass.dispatchWorkgroups(32, 32); }
     for (let i = 0; i < bounces; i++) { light(pass); pass.dispatchWorkgroups(groups); gather(pass); pass.dispatchWorkgroups(groups); }
     pass.end();
     const target = encoder.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] });
