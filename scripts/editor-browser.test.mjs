@@ -184,6 +184,8 @@ test('mobile uses the reader layout, while signed-out visitors load no editor co
   await expect(input).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(input).toHaveCount(0);
+  // The rendered paragraph replaces the closed editor a few milliseconds later.
+  await expect(page.locator('.reader-content > p').first()).toHaveText(owner[2].text);
   // Lazy images further down can settle meanwhile, so compare the header and the opening blocks.
   assert.deepEqual((await metrics(page)).slice(0, 4), owner.slice(0, 4));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -250,7 +252,7 @@ test('inline highlights add no word spacing and paragraph gaps stay consistent',
   const { page } = await setup(t, { source });
   const spacing = await page.locator('.reader-content > p').evaluateAll(nodes => nodes.map(node => {
     const css = getComputedStyle(node);
-    return { bottom: parseFloat(css.marginBottom), expected: parseFloat(css.fontSize) * 0.55 };
+    return { bottom: parseFloat(css.marginBottom), expected: parseFloat(css.fontSize) * 0.9 };
   }));
   for (const gap of spacing) assert.ok(Math.abs(gap.bottom - gap.expected) < 0.01);
   const extraWidths = await page.locator('.reader-content > p a').evaluateAll(nodes => nodes.map(node => {
@@ -261,4 +263,22 @@ test('inline highlights add no word spacing and paragraph gaps stay consistent',
   assert.ok(extraWidths.every(width => Math.abs(width) < 0.01));
   await page.screenshot({ path: path.join(tmpdir(), 'portfolio-spacing.png') });
   assert.equal(await stored(page), source);
+});
+
+test('home scrolls itself to the intro, unless the reader scrolls first', async t => {
+  const place = page => page.evaluate(() => document.querySelector('.article-frame').scrollTop || scrollY);
+  for (const mobile of [false, true]) {
+    const { page } = await setup(t, { owner: false, mobile });
+    await expect(page.locator('.reader-content h1')).toBeInViewport({ timeout: 8000 });
+    await expect(page.locator('.reader-content > p').last()).toBeInViewport({ ratio: 1, timeout: 8000 });
+  }
+  const { page } = await setup(t, { owner: false });
+  await page.mouse.move(640, 450);
+  await expect.poll(() => place(page), { intervals: [20] }).toBeGreaterThan(20);
+  await page.mouse.wheel(0, -40);
+  await page.waitForTimeout(400);
+  const left = await place(page);
+  await page.waitForTimeout(1500);
+  assert.equal(await place(page), left);
+  assert.ok(left < 700);
 });

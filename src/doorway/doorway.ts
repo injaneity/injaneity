@@ -1,0 +1,100 @@
+// The doorway on the home page: scrolling slides it right and moves the sun behind the wall;
+// pointing at an article throws that article's shadow, and pointing at another rearranges what throws it. Left alone, the page scrolls itself to the intro.
+// The light is live (light.ts). Without WebGPU the picture in the page stays, and still slides.
+import { createLight, type Scene } from './light';
+import shadows, { between, daylight, sceneOf } from './shadows';
+
+const clamp = (value: number) => Math.max(0, Math.min(1, value));
+const ease = (t: number) => t * t * (3 - 2 * t);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Hold a moment and then scroll to the intro. Anything the reader does ends it for good.
+function arrive(frame: HTMLElement, opening: HTMLElement) {
+  const box = getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!;
+  const intro = opening.nextElementSibling!.getBoundingClientRect();
+  if (box.scrollTop > 1 || location.hash || document.body.hasAttribute('data-drafting')) return;
+  // Far enough to show the whole intro, but never past its first line.
+  const end = Math.min(intro.top - (box === frame ? frame.getBoundingClientRect().top : 0), intro.bottom - (box === frame ? frame.getBoundingClientRect().bottom : innerHeight));
+  if (calm) { box.scrollTop = end; return; }
+  const stop = new AbortController();
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) addEventListener(type, () => stop.abort(), { passive: true, capture: true, signal: stop.signal });
+  let spent = -900, time = 0, at = box.scrollTop;
+  const step = (now: number) => {
+    // A position we did not set means something else is scrolling: a scrollbar, a restored visit, a link.
+    if (Math.abs(box.scrollTop - at) > 2 || document.body.hasAttribute('data-drafting')) stop.abort();
+    if (stop.signal.aborted) return;
+    spent += time ? Math.min(50, now - time) : 0;
+    time = now;
+    if (spent > 0) { box.scrollTop = end * ease(clamp(spent / 2400)); at = box.scrollTop; }
+    if (spent < 2400) requestAnimationFrame(step); else stop.abort();
+  };
+  requestAnimationFrame(step);
+}
+
+export async function startDoorway(doorway: HTMLElement) {
+  const picture = doorway.querySelector<HTMLElement>('.doorway-picture')!;
+  const canvas = document.createElement('canvas');
+  const frame = document.querySelector<HTMLElement>('.article-frame')!, opening = document.querySelector<HTMLElement>('.landing-open')!;
+  const render = await createLight(canvas).catch(() => null);
+  render?.lost.then(() => canvas.remove());
+  let scene = '', day = 1, slide = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
+  let before: Scene = {}, behind: Scene = {};
+  let running = false, time = 0, settle = 0;
+
+  const tick = (now: number) => {
+    const dt = Math.min(50, time ? now - time : 16), follow = 1 - Math.exp(-dt / 120);
+    let moving = false;
+    time = now;
+    const toward = (from: number, to: number) => {
+      if (calm || Math.abs(to - from) < 0.0004) return to;
+      moving = true;
+      return from + (to - from) * follow;
+    };
+    const step = (from: number, to: number, ms: number) => {
+      if (calm || from === to) return to;
+      moving = true;
+      return to > from ? Math.min(to, from + dt / ms) : Math.max(to, from - dt / ms);
+    };
+    // The article frame scrolls on wide screens, the page itself on narrow ones.
+    const passed = frame.scrollTop || scrollY, height = opening.offsetHeight || innerHeight;
+    slide = toward(slide, ease(clamp(passed / (height * 0.9))));
+    sun = toward(sun, clamp(passed / (height * 1.8)));
+    doorway.style.setProperty('--slide', slide.toFixed(4));
+    if (render) {
+      if (pointed && passed < height * 0.5) pointed = null;
+      if (pointed && pointed !== scene) {
+        // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
+        shown = day === 1 ? 0 : 1;
+        moved = 1 - shown;
+        before = behind;
+        scene = pointed;
+      }
+      day = step(day, pointed ? 0 : 1, 700);
+      shown = step(shown, 1, 1600);
+      moved = step(moved, 1, 1100);
+      if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown), ease(moved));
+      const size = Math.min(1200, Math.round(picture.clientWidth * Math.min(devicePixelRatio || 1, 2)));
+      if (size && canvas.width !== size) canvas.width = canvas.height = size;
+      const first = !canvas.isConnected;
+      render({ ...daylight(sun), ...behind, day: ease(day) }, first ? 8 : 1);
+      if (first) picture.append(canvas);
+      // Light bounces once a frame, so let the last few settle.
+      if (moving) settle = 8; else if (settle-- > 0) moving = true;
+    }
+    if (moving) requestAnimationFrame(tick); else { running = false; time = 0; }
+  };
+  const go = () => { if (!running) { running = true; requestAnimationFrame(tick); } };
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.landing-writing a')) {
+    const slug = link.pathname.replaceAll('/', '');
+    if (!(slug in shadows)) continue;
+    const point = () => { pointed = slug; go(); };
+    link.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') point(); });
+    link.addEventListener('focus', point);
+  }
+  frame.addEventListener('scroll', go, { passive: true });
+  addEventListener('scroll', go, { passive: true });
+  addEventListener('resize', go);
+  go();
+  arrive(frame, opening);
+}

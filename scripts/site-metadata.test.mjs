@@ -71,6 +71,16 @@ test('writing, RSS, sitemap, and llms index cover the same published source file
   assert.equal((await readFile(path.join(dist, 'robots.txt'), 'utf8')).includes('Disallow: /'), false);
 });
 
+test('every article opens with a doorway picture that exists, and home links to all of them', async () => {
+  const home = htmlByRoute.get('/');
+  for (const [route, html] of htmlByRoute) {
+    if (!html.includes('"@type":"BlogPosting"')) continue;
+    const picture = html.match(/<div class="doorway doorway-top"[^]*?<img src="([^"]+)"/)?.[1];
+    assert.ok(picture && (await stat(path.join(dist, picture))).isFile(), `${route}: doorway picture`);
+    assert.ok(home.match(/<nav class="landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
+  }
+});
+
 test('historical essay slugs redirect to existing canonical pages', async () => {
   for (const [alias, target] of Object.entries(aliases)) {
     assert.ok(htmlByRoute.has(target));

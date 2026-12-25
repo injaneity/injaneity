@@ -1,8 +1,18 @@
 @import './theme.css';
 
+/* Newsreader sets the page: titles, headings and text. Departure Mono is the accent: dates, labels,
+   navigation, code. A pixel font is only crisp when a font pixel covers whole
+   screen pixels: multiples of 11px, or of 5.5px on 2x screens. */
 :root {
-  --code-font: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --reading: 19px;
+  --font: 'Departure Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --text: 22px;
+  --small: 11px;
 }
+
+@media (min-resolution: 1.5dppx) { :root { --text: 18.333px; } }
+@media (min-resolution: 2dppx) { :root { --text: 16.5px; } }
 
 html,
 body {
@@ -59,8 +69,8 @@ button {
   padding: 2rem 1rem 1.5rem;
   text-align: center;
   color: var(--muted);
-  font: 13px/1 'Sohne Regular', system-ui, sans-serif;
-  letter-spacing: 0.08em;
+  font: var(--small)/1 var(--font);
+  letter-spacing: 0;
 }
 .reader-header-metadata { margin: 0; }
 .reader-header-metadata a { color: inherit; text-decoration: none; }
@@ -71,16 +81,16 @@ button {
   align-items: center;
   gap: 0.65rem;
   padding: 1rem 1rem 2rem;
-  font: 13px/1 'Sohne Regular', system-ui, sans-serif;
-  letter-spacing: 0.08em;
+  font: var(--small)/1 var(--font);
+  letter-spacing: 0;
   color: var(--muted);
 }
 
 .reader-footer a { color: inherit; text-decoration: none; }
 
 .owner-controls { white-space: nowrap; }
-.reader-content .owner-controls a { font: inherit; color: var(--md-link); background: none; text-decoration: none; padding: 0; margin: 0; }
-.reader-content .owner-controls a:hover { color: var(--md-link); text-decoration: underline; text-underline-offset: 0.2em; }
+.reader-content .owner-controls a { font: inherit; color: var(--bright); background: none; text-decoration: none; padding: 0; margin: 0; }
+.reader-content .owner-controls a:hover { color: var(--bright); text-decoration: underline; text-underline-offset: 0.2em; }
 
 .reader-content {
   box-sizing: border-box;
@@ -130,7 +140,7 @@ button {
 
   .reader-content {
     width: 100%;
-    max-width: 680px;
+    max-width: 660px;
     height: auto;
     flex: 0 0 auto;
     margin: auto;
@@ -155,10 +165,10 @@ button {
     align-items: center;
     justify-content: space-between;
     color: var(--muted);
-    font-family: 'Sohne Regular', system-ui, sans-serif;
-    font-size: 13px;
+    font-family: var(--font);
+    font-size: var(--small);
     line-height: 1;
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
     text-transform: lowercase;
     background: transparent;
   }
@@ -223,7 +233,7 @@ button {
 /* Search results scrollbar - thin ink line on paper, no track */
 .search-results {
   scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-color: var(--line) transparent;
 }
 
 .search-results::-webkit-scrollbar {
@@ -235,7 +245,7 @@ button {
 }
 
 .search-results::-webkit-scrollbar-thumb {
-  background-color: var(--scrollbar-thumb);
+  background-color: var(--line);
   border-radius: 0;
 }
 
@@ -243,69 +253,73 @@ button {
   background-color: var(--muted);
 }
 
-/* Sohne Font Declarations */
-
 @font-face {
-  font-family: 'Sohne Regular';
-  src: url('./assets/fonts/Sohne-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
+  font-family: 'Departure Mono';
+  src: url('./assets/fonts/DepartureMono-Regular.woff2') format('woff2');
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Sohne Medium';
-  src: url('./assets/fonts/Sohne-Medium.woff2') format('woff2');
-  font-weight: 600;
-  font-style: normal;
+  font-family: 'Newsreader';
+  src: url('./assets/fonts/Newsreader.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Newsreader';
+  src: url('./assets/fonts/Newsreader-Italic.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: italic;
   font-display: swap;
 }
 
 /* Reader Article Styles - e-reader book typography */
 .reader-content {
-  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+  font-family: var(--serif);
   font-optical-sizing: auto;
+  font-synthesis: style;
   color: var(--foreground);
-  line-height: 1.48;
+  line-height: 1.55;
 }
 
 .reader-content h1 {
-  font-size: 38px;
-  font-weight: 600;
-  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+  font-size: 40px;
+  font-weight: 500;
+  font-family: var(--serif);
   line-height: 1.25;
   margin-top: 0;
   margin-bottom: 1.25rem;
-  color: var(--md-heading);
+  color: var(--bright);
 }
 
 .reader-content h2 {
-  font-size: 27px;
-  font-weight: 600;
-  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  font-weight: 500;
+  font-family: var(--serif);
   line-height: 1.3;
   margin-top: 2.25rem;
   margin-bottom: 0.75rem;
-  color: var(--md-heading);
+  color: var(--bright);
 }
 
 .reader-content h3 {
-  font-size: 21px;
-  font-weight: 600;
-  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+  font-size: 23px;
+  font-weight: 500;
+  font-family: var(--serif);
   line-height: 1.4;
   margin-top: 1.75rem;
   margin-bottom: 0.5rem;
-  color: var(--md-heading);
+  color: var(--bright);
 }
 
 .reader-content .writing-entry h2 {
-  font-size: 21px;
+  font-size: 23px;
   margin: 1.75rem 0 0.5rem;
 }
 
 .reader-content .writing-date {
-  font: 14px/1.6 'Sohne Regular', system-ui, sans-serif;
+  font: var(--text)/1.6 var(--font);
   color: var(--muted);
   margin-bottom: 0.4rem;
   text-align: left;
@@ -316,7 +330,7 @@ button {
 
 .article-navigation {
   margin-top: 2rem;
-  font: 14px/1.6 'Sohne Regular', system-ui, sans-serif;
+  font: 16.5px/1.6 var(--font);
 }
 
 .skip-link {
@@ -340,20 +354,19 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 /* Metadata subheading, available in markdown as `###### ...`. Like every
    heading it takes pi's mdHeading; bold segments stay in the heading colour. */
 .reader-content h6 {
-  font-family: 'Sohne Regular', system-ui, sans-serif;
-  font-size: 14px;
+  font-family: var(--font);
+  font-size: 16.5px;
   font-weight: 400;
   line-height: 1.6;
-  color: var(--md-heading);
+  color: var(--muted);
   margin-top: 0;
   margin-bottom: 0.4rem;
 }
 
 .reader-content .article-byline {
   margin: 0 0 1.5rem;
-  font: 11px/1.6 'Sohne Regular', system-ui, sans-serif;
+  font: var(--small)/1.6 var(--font);
   color: var(--muted);
-  letter-spacing: 0.04em;
   text-align: left;
   text-transform: lowercase;
 }
@@ -377,21 +390,17 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content h6 strong {
-  font-family: 'Sohne Medium', system-ui, sans-serif;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .reader-content p {
-  font-size: 17px;
+  font-size: var(--reading);
   font-weight: 400;
-  line-height: 1.48;
+  line-height: 1.55;
   margin-top: 0;
-  margin-bottom: 0.55em;
+  margin-bottom: 0.9em;
   color: var(--foreground);
   min-height: 1em;
-  text-align: justify;
-  hyphens: auto;
-  -webkit-hyphens: auto;
 }
 
 .reader-content .article-byline + br {
@@ -399,11 +408,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content a {
-  color: var(--md-link);
+  color: var(--bright);
   text-decoration: underline;
-  text-decoration-color: var(--md-link);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 2px;
+  text-decoration-color: var(--muted);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
   font-weight: 400;
   padding: 0.14em 0.16em;
   margin: 0 -0.16em;
@@ -422,7 +431,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content strong {
-  font-weight: 700;
+  font-weight: 600;
+  color: var(--bright);
 }
 
 .reader-content em {
@@ -445,12 +455,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content li::marker {
-  color: var(--md-list-bullet);
+  color: var(--muted);
 }
 
 .reader-content li {
-  font-size: 17px;
-  line-height: 1.48;
+  font-size: var(--reading);
+  line-height: 1.55;
   margin-top: 0;
   margin-bottom: 0.5rem;
   display: list-item;
@@ -465,9 +475,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   background: transparent;
   padding: 0;
   border-radius: 0;
-  font-size: 0.9em;
-  font-family: var(--code-font);
-  color: var(--md-code);
+  font-size: 16.5px;
+  font-family: var(--font);
+  color: var(--warm);
 }
 
 .reader-content code::selection,
@@ -481,13 +491,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   padding: 0;
   overflow-x: auto;
   margin: 0;
-  font-family: var(--code-font);
+  font-family: var(--font);
 }
 
 .reader-content pre code {
   background-color: transparent;
   padding: 0;
-  font-size: 14px;
+  font-size: var(--text);
   line-height: 1.5;
 }
 
@@ -513,18 +523,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 /* Language label (top-left) */
 .reader-content .language-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--md-code-block-border);
+  font: var(--small)/1.5 var(--font);
+  color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
   user-select: none;
 }
 
 /* Copy button (top-right) */
 .reader-content .copy-button {
   padding: 0.25rem;
-  color: var(--md-code-block-border);
+  color: var(--muted);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -537,13 +545,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 .reader-content .copy-button:hover {
   color: var(--foreground);
-  background: var(--tool-pending-bg);
+  background: var(--panel);
 }
 
 /* Code blocks without a language are plain mdCodeBlock, as in pi; highlighted
    ones start from the text colour. */
 .reader-content pre code:not(.hljs) {
-  color: var(--md-code-block);
+  color: var(--foreground);
 }
 
 /* Syntax Highlighting Styles - pi */
@@ -554,8 +562,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   color: var(--foreground);
   background: transparent !important;
   border-radius: 0;
-  font-family: var(--code-font);
-  font-size: 14px;
+  font-family: var(--font);
+  font-size: var(--text);
   line-height: 1.5;
   margin: 0;
 }
@@ -567,7 +575,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .hljs-keyword,
 .reader-content .hljs-name,
 .reader-content .hljs-selector-tag {
-  color: var(--syntax-keyword);
+  color: var(--bright);
 }
 
 /* built_in class type */
@@ -576,7 +584,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .hljs-title.class_,
 .reader-content .hljs-type,
 .reader-content .hljs-selector-class {
-  color: var(--syntax-type);
+  color: var(--cool);
 }
 
 /* literal number */
@@ -584,7 +592,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .hljs-number,
 .reader-content .hljs-symbol,
 .reader-content .hljs-bullet {
-  color: var(--syntax-number);
+  color: var(--rose);
 }
 
 /* regexp string */
@@ -592,7 +600,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .hljs-string,
 .reader-content .hljs-template-variable,
 .reader-content .hljs-meta-string {
-  color: var(--syntax-string);
+  color: var(--warm);
 }
 
 /* subst */
@@ -604,7 +612,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .hljs-comment,
 .reader-content .hljs-quote,
 .reader-content .hljs-doctag {
-  color: var(--syntax-comment);
+  color: var(--dim);
 }
 
 /* meta */
@@ -618,7 +626,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .hljs-title.function_,
 .reader-content .hljs-title,
 .reader-content .hljs-section {
-  color: var(--syntax-function);
+  color: var(--bright);
 }
 
 /* attr variable params */
@@ -627,28 +635,28 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .hljs-variable,
 .reader-content .hljs-params,
 .reader-content .hljs-property {
-  color: var(--syntax-variable);
+  color: var(--cool);
 }
 
 /* operator */
 .reader-content .hljs-operator {
-  color: var(--syntax-operator);
+  color: var(--muted);
 }
 
 /* tag punctuation */
 .reader-content .hljs-tag,
 .reader-content .hljs-punctuation {
-  color: var(--syntax-punctuation);
+  color: var(--muted);
 }
 
 /* addition */
 .reader-content .hljs-addition {
-  color: var(--tool-diff-added);
+  color: var(--cool);
 }
 
 /* deletion */
 .reader-content .hljs-deletion {
-  color: var(--tool-diff-removed);
+  color: var(--rose);
 }
 
 .reader-content .hljs-emphasis {
@@ -665,10 +673,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 .reader-content blockquote {
   border: 0;
-  border-left: 2px solid var(--md-quote-border);
+  border-left: 2px solid var(--line);
   padding: 0 0 0 0.75rem;
   margin: 0.72rem 0;
-  color: var(--md-quote);
+  color: var(--muted);
   background: transparent;
 }
 
@@ -684,7 +692,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 .reader-content hr {
   display: none;
-  color: var(--md-hr);
+  color: var(--line);
 }
 
 /* Image with caption */
@@ -700,7 +708,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content .image-node figcaption {
-  font-size: 14px;
+  font-family: var(--font);
+  font-size: var(--small);
   color: var(--muted);
   text-align: center;
   margin-top: 0.35rem;
@@ -719,7 +728,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   width: 100%;
   border-collapse: collapse;
   margin: 1.5rem 0;
-  font-size: 16px;
+  font-size: var(--reading);
 }
 
 .reader-content th,
@@ -762,8 +771,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content input[type="checkbox"]:checked {
-  background-color: var(--accent);
-  border-color: var(--accent);
+  background-color: var(--warm);
+  border-color: var(--warm);
 }
 
 .reader-content input[type="checkbox"]:checked::after {
@@ -784,7 +793,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   position: fixed;
   bottom: 2rem;
   z-index: 50;
-  font-family: 'Sohne Regular', system-ui, sans-serif;
+  font-family: var(--font);
   font-size: 0.875rem;
 }
 
@@ -818,7 +827,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .search-control:hover .search-row,
 .search-control:focus-within .search-row,
 .search-control:has(.search-input:not(:placeholder-shown)) .search-row {
-  color: var(--accent);
+  color: var(--warm);
 }
 
 .icon-button,
@@ -861,7 +870,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   width: 12rem;
   padding: 0.25rem 1.75rem 0.25rem 0;
   border: 0;
-  border-bottom: 2px solid var(--border-muted);
+  border-bottom: 2px solid var(--line);
   outline: 0;
   background: transparent;
   color: var(--foreground);
@@ -874,7 +883,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .search-input:focus {
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--warm);
 }
 
 .clear-button {
@@ -945,7 +954,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   border: 0;
   background: transparent;
   text-align: left;
-  font-family: 'Sohne Regular', system-ui, sans-serif;
+  font-family: var(--font);
 }
 
 .search-title,
@@ -961,7 +970,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .search-result:hover .search-title {
-  color: var(--accent);
+  color: var(--warm);
 }
 
 .search-path {
@@ -989,7 +998,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 .corner-button:hover,
 .corner-button[data-mode='top'] {
-  color: var(--accent);
+  color: var(--warm);
 }
 
 .corner-button[data-mode='top']:hover {
@@ -1027,8 +1036,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   padding: 0.75rem 0.9rem;
   transform: translateX(-50%);
   overflow: visible;
-  background: var(--tool-pending-bg);
-  border: 1px solid var(--border-muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
 
 .search-control.is-open .search-input-wrap,
@@ -1053,8 +1062,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   margin: 0;
   padding: 0.25rem 0.9rem 0.5rem;
   transform: translateX(-50%);
-  background: var(--tool-pending-bg);
-  border: 1px solid var(--border-muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-top: 0;
 }
 
@@ -1072,7 +1081,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   .corner-action {
     font-size: 10px;
     line-height: 1;
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
     text-transform: lowercase;
   }
 
@@ -1125,4 +1134,154 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
     right: auto;
     left: 50%;
   }
+}
+
+/* The doorway. */
+.doorway {
+  --size: 100svh;
+  overflow: hidden;
+  background: var(--background);
+  pointer-events: none;
+}
+
+.doorway-picture {
+  position: absolute;
+  left: 50%;
+  width: var(--size);
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+  view-transition-name: doorway;
+}
+
+.doorway-picture > * {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.doorway-open {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--size);
+}
+
+/* A little above centre, so the light on the floor ends before the menu. */
+.doorway-open .doorway-picture { top: calc(var(--size) * -0.06); }
+
+/* On an article it sits at the top, cropped to the door and the light it throws on the floor. */
+.doorway-top {
+  --size: min(68svh, 40rem);
+  position: relative;
+  flex: 0 0 auto;
+  height: calc(var(--size) * 0.64);
+  margin-bottom: 1rem;
+  mask-image: linear-gradient(transparent, currentcolor 6%, currentcolor 78%, transparent);
+}
+
+.doorway-top .doorway-picture { top: calc(var(--size) * -0.3); }
+
+.reader-header,
+.reader-footer,
+.reader-content .article-byline,
+.reader-content .writing-date,
+.landing-writing small {
+  font: var(--small)/1.6 var(--font);
+  letter-spacing: 0;
+}
+
+.reader-content h1,
+.landing-writing h2 {
+  font: 500 40px/1.15 var(--serif);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.landing-open {
+  height: 79svh;
+}
+
+[data-drafting] :is(.landing-open, .landing-writing),
+[data-drafting] .doorway-open { display: none; }
+
+.landing-writing {
+  padding: 3rem 1rem 4rem;
+}
+
+.landing-writing h2 {
+  margin: 0 0 1.5rem;
+  color: var(--bright);
+}
+
+.landing-writing a {
+  display: block;
+  padding: 0.75rem 0;
+  color: var(--foreground);
+  font: 23px/1.25 var(--serif);
+  text-decoration: none;
+}
+
+.landing-writing a:hover,
+.landing-writing a:focus-visible { color: var(--bright); }
+
+.landing-writing small {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .doorway-open { --size: 88svh; }
+}
+
+@media (min-width: 768px) {
+  .doorway-open {
+    position: fixed;
+    inset: 0;
+    height: auto;
+  }
+
+  .doorway-open .doorway-picture { transform: translateX(calc(var(--slide, 0) * 25vw)); }
+
+  .doorway-top { margin-top: -1.0625rem; }
+
+  [data-page-slug='00-landing']:not([data-drafting]) .article-frame {
+    padding: 0 0 0 max(2.5rem, 6vw);
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent, currentcolor 1.5rem, currentcolor calc(100% - 3rem), transparent);
+  }
+
+  .landing-open {
+    flex: 0 0 100%;
+    height: auto;
+    margin-left: calc(-1 * max(2.5rem, 6vw));
+  }
+
+  [data-page-slug='00-landing']:not([data-drafting]) .reader-content,
+  .landing-writing {
+    box-sizing: border-box;
+    width: 42vw;
+    max-width: 560px;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .landing-writing { flex: 0 0 auto; padding: 3rem 0; }
+}
+
+@media (min-width: 1100px) {
+  [data-page-slug='00-landing'] .reader-content h1 { font-size: 52px; }
+}
+
+/* Between pages the doorway travels from where it was to where it is going. generate-site.mjs opts in, inline:
+   from a stylesheet the browser can look for it too early and skip the move. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(doorway) { mix-blend-mode: screen; animation-duration: 0.7s; animation-timing-function: cubic-bezier(0.6, 0, 0.1, 1); }
+  ::view-transition-old(doorway),
+  ::view-transition-new(doorway) { animation-duration: 0.7s; }
 }
