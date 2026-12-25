@@ -116,10 +116,11 @@ export async function startDoorway(doorway: HTMLElement) {
       moved = step(moved, 1, 1100);
       if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown), ease(moved));
       const box = picture.getBoundingClientRect(), first = warm < 8 && box.width > 0;
-      // A device that cannot keep up gets fewer pixels, a step at a time, and never a queue of frames.
-      if (render.busy()) { if (++late > 5 && detail > 0.6) { detail *= 0.8; late = 0; } }
+      // A device that keeps falling behind gets fewer pixels, a step at a time, and never a queue of frames. A stray late one is forgiven.
+      if (render.busy()) { if (!first && ++late > 8 && detail > 0.6) { detail *= 0.8; late = 0; } }
       // Nothing to draw while the editor hides it, or while it is scrolled away.
       else if (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200)) {
+        late = Math.max(0, late - 0.25);
         const size = Math.min(1200, Math.round(box.width * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
         if (canvas.width !== size) canvas.width = canvas.height = size;
         render({ ...daylight(sun), ...behind, day: ease(day) }, { sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });
