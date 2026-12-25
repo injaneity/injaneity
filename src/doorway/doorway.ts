@@ -2,7 +2,7 @@
 // pointing at an article throws that article's shadow, and pointing at another rearranges what throws it. Left alone, the page scrolls itself to the intro.
 // The light is live (light.ts). Without WebGPU the picture in the page stays, and still slides.
 import { createLight, type Scene } from './light';
-import shadows, { between, daylight, sceneOf } from './shadows';
+import shadows, { between, daylight, rayOf, sceneOf } from './shadows';
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -103,7 +103,7 @@ export function startDoorway(doorway: HTMLElement) {
   let render: Awaited<ReturnType<typeof createLight>> = null;
   let scene = '', day = 1, slide = 0, rise = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
-  let running = false, time = 0, settle = 0, detail = 1, warm = 0;
+  let running = false, time = 0, settle = 0, detail = 1, warm = 0, ray = '';
 
   // Some phone browsers change the height of the screen as their bars hide, which takes a scroll.
   // So once the page has moved, keep the height it had until the phone is turned.
@@ -168,6 +168,9 @@ export function startDoorway(doorway: HTMLElement) {
       shown = step(shown, 1, 1600);
       moved = step(moved, 1, 1100);
       if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown), ease(moved));
+      const light: Scene = { ...daylight(sun), ...behind, day: ease(day) };
+      // What the page highlights is the colour of the light at that moment.
+      if (ray !== (ray = rayOf(light))) root.setProperty('--ray', ray);
       const box = picture.getBoundingClientRect(), first = warm < 8 && box.width > 0;
       // A device that keeps falling behind gets fewer pixels, a step at a time, and never a queue of frames.
       if (first) render.lag = 0;
@@ -176,7 +179,7 @@ export function startDoorway(doorway: HTMLElement) {
       if (!render.busy() && (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200))) {
         const size = Math.min(1200, Math.round(picture.offsetWidth * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
         if (canvas.width !== size) canvas.width = canvas.height = size;
-        render({ ...daylight(sun), ...behind, day: ease(day) }, { sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });
+        render(light, { sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });
         // Shown once the light has had time to bounce; until then the picture in the page stands in.
         if (first && ++warm === 8) picture.append(canvas);
       }

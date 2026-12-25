@@ -73,9 +73,9 @@ function transformArticle(metadata) {
       }
 
       if (node.tagName === 'h1' && parent && index >= 0) {
-        const dateText = updated ? `updated ${updated}` : published ? `created ${published}` : '';
+        const dateText = updated ? `Updated ${updated}` : published ? `Created ${published}` : '';
         parent.children.splice(index + 1, 0, element('div', { className: ['article-byline'] },
-          dateText ? [{ type: 'text', value: dateText.toLowerCase() }] : []));
+          dateText ? [{ type: 'text', value: dateText }] : []));
       }
 
       if (node.tagName === 'a') {

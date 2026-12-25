@@ -3,7 +3,7 @@ created: 2025-09-29
 kind: profile
 title: Zane Chee
 description: Zane Chee is a software engineer at cua, an OpenAI Codex Ambassador, and the maintainer of pi-computer-use. Read his writing and explore his work.
-modified: 2026-06-13
+modified: 2026-10-20
 ---
 
 # Hi! I'm Zane Chee.

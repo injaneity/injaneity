@@ -89,6 +89,11 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] -
 const SKY: Rgb[] = [[0.8, 0.93, 1.08], [1, 0.8, 0.52], [0.6, 0.2, 0.065]];
 export const daylight = (t: number): Scene => ({ sun: [0.42 - 1.12 * t, 1, -0.17], tint: t < 0.55 ? mix(SKY[0], SKY[1], t / 0.55) : mix(SKY[1], SKY[2], (t - 0.55) / 0.45) });
 export const sceneOf = (name: string, t: number) => (shadows[name] ?? daylight)(t);
+// The colour of a scene's light, as bright as a screen can show it: what the page highlights with. Of two lamps, the first.
+export function rayOf({ lamps = [], tint = [1, 1, 1], day = lamps.length ? 0 : 1 }: Scene) {
+  const light = mix(lamps[0]?.light ?? tint, tint, day), most = Math.max(...light);
+  return `rgb(${light.map((v) => Math.round(255 * (v / most) ** (1 / 2.2))).join(' ')})`;
+}
 
 // On the way from one arrangement to another the opening widens or narrows and the pieces slide into place.
 // Where there are more of one than the other they split or join; with nothing to become, they thin away.

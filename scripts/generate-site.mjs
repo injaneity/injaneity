@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unified } from 'unified';
+import { runnerImport } from 'vite';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
@@ -40,6 +41,12 @@ async function assetTags() {
 const doorwayDir = path.join(root, 'public/doorway');
 const shadowOf = (document) => (existsSync(path.join(doorwayDir, `${document.slug}.webp`)) ? document.slug : null);
 const doorway = (className, picture) => `<div class="doorway ${className}" aria-hidden="true"><div class="doorway-picture"><img src="${versioned(`/doorway/${picture}.webp`)}" alt="" width="1000" height="1000" fetchpriority="high"></div></div>`;
+const { module: { rayOf, sceneOf } } = await runnerImport(path.join(root, 'src/doorway/shadows.ts'), { root, configFile: false, logLevel: 'error' });
+// The colour of that light, for what the page highlights. Pages without a doorway keep the one in theme.css.
+const rayStyle = (document) => {
+  const shadow = shadowOf(document);
+  return ['profile', 'article'].includes(document.kind) ? ` style="--ray: ${rayOf(shadow ? sceneOf(shadow, 1) : sceneOf('daylight', 0))}"` : '';
+};
 const landingWriting = (documents) => `<nav class="landing-writing" aria-labelledby="landing-writing"><h2 id="landing-writing">Writing</h2>${postsByDate(documents).map((post) => {
   return `<a href="${post.href}">${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`;
 }).join('')}</nav>`;
@@ -47,7 +54,7 @@ const landingWriting = (documents) => `<nav class="landing-writing" aria-labelle
 function pageHtml({ document, documents, article, assets }) {
   const { title } = document, home = document.kind === 'profile', shadow = shadowOf(document);
   return `<!doctype html>
-<html lang="en">
+<html lang="en"${rayStyle(document)}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

@@ -32,10 +32,10 @@ test('preview strips executable HTML, CSS, embeds and dangerous URLs', async () 
 
 test('article dates sit below the title while the site header stays separate', async () => {
   const html = await renderMarkdown('# A draft\n\nText.', { created: '2026-01-01', modified: '2026-09-15' });
-  assert.match(html, /<\/h1><div class="article-byline">updated sep 15, 2026<\/div>/);
+  assert.match(html, /<\/h1><div class="article-byline">Updated Sep 15, 2026<\/div>/);
   assert.doesNotMatch(html, /byline-home|zanechee\.dev/);
   const created = await renderMarkdown('# New post', { created: '2026-09-15' });
-  assert.match(created, /class="article-byline">created sep 15, 2026/);
+  assert.match(created, /class="article-byline">Created Sep 15, 2026/);
   const undated = await renderMarkdown('# Undated');
   assert.match(undated, /<div class="article-byline"><\/div>/);
   const reader = await readFile('dist/index.html', 'utf8');
