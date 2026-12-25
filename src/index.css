@@ -1244,11 +1244,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
   .doorway-open {
     --size: var(--door);
-    position: sticky;
+    position: fixed;
     top: calc(var(--size) * -0.14);
     z-index: 1;
-    /* The opening, whose middle is 0.396 down, starts in the middle of the screen. */
-    margin: calc(var(--screen) * 0.5 - var(--size) * 0.396) 0 calc(var(--screen) * -0.5 - var(--size) * 0.604);
+    /* The opening, whose middle is 0.396 down, starts in the middle of the screen. It rises as the intro does, slower,
+       so that both set off and arrive together. */
+    translate: 0 calc((var(--screen) * 0.5 - var(--size) * 0.256) * (1 - var(--rise, 0)));
     mask-image: linear-gradient(transparent, currentcolor 14%, currentcolor 69%, transparent 77%);
     pointer-events: auto;
   }
