@@ -1235,8 +1235,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   color: var(--muted);
 }
 
-/* On phones the door stops at the top and the page passes behind it. Each title stops just below it in turn,
-   which is when doorway.ts throws its shadow. Stopped, it covers
+/* On phones the door stops at the top and the page passes behind it. As each title comes up to it,
+   doorway.ts throws its shadow. Stopped, it covers
    0.63 of its size and leaves the rest of the screen to the intro, so on a short screen it is smaller from the start.
    doorway.ts measures --intro, and sets --screen so that nothing resizes when the browser's bars hide. */
 @media (max-width: 767px) {
@@ -1257,7 +1257,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   [data-page-slug='00-landing']:not([data-drafting]) .site-shell { z-index: auto; }
   [data-page-slug='00-landing'] .reader-header { position: relative; z-index: 2; }
 
-  .landing-writing { padding-bottom: calc(var(--screen) * 0.968 - var(--door) * 0.63 - 7rem); }
+  /* Room for the last title to reach the door, even with the browser's bars hidden. */
+  .landing-writing { padding-bottom: calc(100lvh - var(--screen) * 0.032 - var(--door) * 0.63 - 7rem); }
   .landing-writing :is(h2, a) { scroll-margin-top: calc(var(--screen) * 0.032 + var(--door) * 0.63); }
 }
 
@@ -1307,23 +1308,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   [data-page-slug='00-landing'] .reader-content h1 { font-size: 52px; }
 }
 
-/* The door, the intro and the writing each hold the page. doorway.ts sets data-stops once home has scrolled itself in. */
-[data-stops] body:not([data-drafting]) {
-  .landing-open { scroll-snap-align: start; scroll-snap-stop: always; }
-  .reader-content { scroll-snap-align: end; scroll-snap-stop: always; }
-  .landing-open { scroll-margin-top: 6rem; }
-}
-
-@media (max-width: 767px) {
-  [data-stops]:not(:has([data-drafting])) { scroll-snap-type: y proximity; }
-  [data-stops] .landing-writing :is(h2, a) { scroll-snap-align: start; }
-}
-
+/* On wide screens the door, the intro and the writing each hold the page. doorway.ts sets data-stops once home has
+   scrolled itself in. Phones scroll freely: a pull there fights the finger, and jumps when the browser's bars hide. */
 @media (min-width: 768px) {
   [data-stops] body:not([data-drafting]) {
     .article-frame { scroll-snap-type: y mandatory; }
-    .landing-writing { scroll-snap-align: start; scroll-snap-stop: always; }
-    .reader-footer { scroll-snap-align: end; scroll-snap-stop: always; }
+    :is(.landing-open, .landing-writing) { scroll-snap-align: start; scroll-snap-stop: always; }
+    :is(.reader-content, .reader-footer) { scroll-snap-align: end; scroll-snap-stop: always; }
+    .landing-open { scroll-margin-top: 6rem; }
   }
 }
 
