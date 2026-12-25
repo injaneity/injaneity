@@ -1299,10 +1299,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
     justify-content: center;
   }
 
-  /* Raised like the intro, but only by the room there is, so that a list that fits does not scroll. */
+  /* In the middle like the intro, using only the room there is, so that a list that fits does not scroll. */
   .landing-writing { flex: 0 0 auto; padding: 3rem 0; }
-  .landing-writing::before { content: ''; flex: 1; }
-  .landing-writing::after { content: ''; flex: 5; }
+  .landing-writing::before { content: ''; flex: 5; }
+  .landing-writing::after { content: ''; flex: 6; }
 }
 
 @media (min-width: 1100px) {
