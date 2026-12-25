@@ -1247,8 +1247,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
     position: sticky;
     top: calc(var(--size) * -0.14);
     z-index: 1;
-    /* A smaller door keeps its middle where the full one has it. */
-    margin: calc((var(--screen) * 0.88 - var(--size)) * 0.396) 0 calc(var(--screen) * -0.348 - var(--size) * 0.604);
+    /* The opening, whose middle is 0.396 down, starts in the middle of the screen. */
+    margin: calc(var(--screen) * 0.5 - var(--size) * 0.396) 0 calc(var(--screen) * -0.5 - var(--size) * 0.604);
     mask-image: linear-gradient(transparent, currentcolor 14%, currentcolor 69%, transparent 77%);
     pointer-events: auto;
   }
