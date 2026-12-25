@@ -86,7 +86,7 @@ fn stride(k: i32) -> vec3i {
 }
 // One lane per line, starting from each cell with nothing before it and walking away from the light.
 @compute @workgroup_size(64) fn sweep(@builtin(global_invocation_id) id: vec3u) {
-  let k = i32(id.y) + i32(id.z) * 64; let to = stride(k); let i = i32(id.x);
+  let k = i32(id.y) + i32(S.sun.w) * 16; let to = stride(k); let i = i32(id.x);
   var c = vec3i(i % G.x, (i / G.x) % G.y, i / (G.x * G.y));
   if (i >= G.x * G.y * G.z || (all(c + to >= vec3i(0)) && all(c + to < G))) { return; }
   let long = max(abs(to.x), max(abs(to.y), abs(to.z))); var sight = 0u;
@@ -105,7 +105,8 @@ fn stride(k: i32) -> vec3i {
     c -= to;
   }
 }
-fn cellOf(i: u32) -> vec3i { let j = i32(i); return vec3i(j % G.x, (j / G.x) % G.y, j / (G.x * G.y)); }
+// Cells can be shared out over several frames: every tint.w-th one, starting from sun.w.
+fn cellOf(i: u32) -> vec3i { let j = i32(i * u32(S.tint.w) + u32(S.sun.w)); return vec3i(j % G.x, (j / G.x) % G.y, j / (G.x * G.y)); }
 // Each surface: what falls on it directly, plus what the air in front of it carries.
 @compute @workgroup_size(64) fn light(@builtin(global_invocation_id) id: vec3u) {
   let c = cellOf(id.x); if (c.z >= G.z || solid(c)) { return; }
@@ -228,25 +229,37 @@ export async function createLight(canvas: HTMLCanvasElement) {
     if (from) groups.push(bind(1, [{ binding: 0, resource: from }, { binding: 1, resource: linear }]));
     return (pass: GPUComputePassEncoder | GPURenderPassEncoder) => { pass.setPipeline(pipeline as never); groups.forEach((group, i) => pass.setBindGroup(i, group)); };
   };
-  const [outline, soften, sweep, light, gather, picture] = await Promise.all([stage('outline', [0, 1], undefined, hard), stage('soften', [0], hard, soft), stage('sweep', [2]), stage('light', [0, 3, 4], soft), stage('gather', [2, 3, 4]), stage('draw', [0, 4], soft)]);
+  const [outline, soften, sweep, light, gather, picture] = await Promise.all([stage('outline', [0, 1], undefined, hard), stage('soften', [0], hard, soft), stage('sweep', [0, 2]), stage('light', [0, 3, 4], soft), stage('gather', [0, 2, 3, 4]), stage('draw', [0, 4], soft)]);
   const groups = Math.ceil(cells / 64);
-  let swept = false;
+  // Sweep a few directions at a time, so that a slow GPU can still scroll the page meanwhile.
+  for (let part = 0; part < K / 16; part++) {
+    device.queue.writeBuffer(uniform, 28, new Float32Array([part]));
+    const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
+    sweep(pass); pass.dispatchWorkgroups(groups, 16); pass.end();
+    device.queue.submit([encoder.finish()]);
+    await device.queue.onSubmittedWorkDone();
+  }
 
-  const render = (scene: Scene, bounces = 1) => {
+  let turn = 0, pending = 0;
+  // `share` is how many frames one bounce is spread over, `sides` the part of the width that can be seen.
+  const render = (scene: Scene, { bounces = 1, share = 1, sides = [0, 1] } = {}) => {
     const { sun = [0, 1, 0], tint = [0, 0, 0], lamps = [], open: [l, r, b, t] = EVERYTHING, boards: pieces = [], day = lamps.length ? 0 : 1 } = scene;
     const list = [[-30, l, -30, 30], [r, 30, -30, 30], [l, r, t, 30], [l, r, -30, b], ...pieces];
     const at = [0, 1].flatMap((i) => (lamps[i] ? [-3.4 + lamps[i].at[0], 1.6 + lamps[i].at[1], 8.7, lamps[i].soft] : [0, 0, 0, 0]));
     const colour = [0, 1].flatMap((i) => (lamps[i] ? [...lamps[i].light.map((v) => v * 3.1 * (1 - day)), 0] : [0, 0, 0, 0]));
-    device.queue.writeBuffer(uniform, 0, new Float32Array([canvas.width, canvas.height, list.length, day, ...sun, 0, ...tint, 0, ...at, ...colour]));
+    device.queue.writeBuffer(uniform, 0, new Float32Array([canvas.width, canvas.height, list.length, day, ...sun, turn++ % share, ...tint, share, ...at, ...colour]));
     device.queue.writeBuffer(boards, 0, new Float32Array(list.flat()));
     const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
-    if (!swept) { sweep(pass); pass.dispatchWorkgroups(groups, 64, K / 64); swept = true; }
     if (day < 1) for (const cut of [outline, soften]) { cut(pass); pass.dispatchWorkgroups(32, 32); }
-    for (let i = 0; i < bounces; i++) { light(pass); pass.dispatchWorkgroups(groups); gather(pass); pass.dispatchWorkgroups(groups); }
+    for (let i = 0; i < bounces; i++) { light(pass); pass.dispatchWorkgroups(Math.ceil(groups / share)); gather(pass); pass.dispatchWorkgroups(Math.ceil(groups / share)); }
     pass.end();
     const target = encoder.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] });
+    const left = Math.floor(sides[0] * canvas.width), right = Math.ceil(sides[1] * canvas.width);
+    target.setScissorRect(left, 0, right - left, canvas.height);
     picture(target); target.draw(3); target.end();
     device.queue.submit([encoder.finish()]);
+    pending++;
+    void device.queue.onSubmittedWorkDone().then(() => { pending--; });
   };
-  return Object.assign(render, { lost: device.lost });
+  return Object.assign(render, { lost: device.lost, busy: () => pending > 1 });
 }

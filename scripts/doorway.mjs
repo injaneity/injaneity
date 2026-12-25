@@ -24,7 +24,7 @@ try {
     const render = await createLight(canvas);
     if (!render) throw new Error('WebGPU is not available here');
     globalThis.still = (name) => {
-      render(sceneOf(name, name === 'daylight' ? 0 : 1), 24);
+      render(sceneOf(name, name === 'daylight' ? 0 : 1), { bounces: 24 });
       return canvas.toDataURL('image/png');
     };
     return ['daylight', ...Object.keys(shadows)];
