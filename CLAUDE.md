@@ -52,7 +52,7 @@ Markdown files live in `src/content/` and are loaded dynamically using Vite's `?
 
 ### Styling System
 
-Plain CSS. Article styles are in `src/index.css` under `.reader-content`. The site is black and paper white, with colour left to the doorway pictures; the palette is `src/theme.css`, and a test rejects hard-coded colours elsewhere. The only typeface is Departure Mono, a pixel font: use `--text`, `--small` or a multiple of 11px so it stays crisp, and mark emphasis with brightness, not weight. Path alias `@/` maps to `src/`.
+Plain CSS. Article styles are in `src/index.css` under `.reader-content`. The site is black and paper white, with colour left to the doorway pictures; the palette is `src/theme.css`, and a test rejects hard-coded colours elsewhere. Two typefaces, both self-hosted: Newsreader (`--serif`, `--reading`) for anything read at length, and Departure Mono (`--font`) for titles, labels, navigation and code. Departure Mono is a pixel font with one weight: use `--text`, `--small` or a multiple of 11px so it stays crisp, and mark emphasis with brightness. Path alias `@/` maps to `src/`.
 
 ### Build Configuration
 

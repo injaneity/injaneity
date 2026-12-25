@@ -120,13 +120,13 @@ export function createArticleEditor(article: HTMLElement, changed: () => void, n
     host.className = 'inline-manuscript';
     if (sample) {
       const style = getComputedStyle(sample);
-      for (const key of ['fontSize', 'fontWeight', 'lineHeight', 'marginTop', 'marginBottom', 'textAlign'] as const) host.style[key] = style[key];
+      for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'marginTop', 'marginBottom', 'textAlign'] as const) host.style[key] = style[key];
       host.dataset.block = sample.tagName.toLowerCase();
       sample.before(host);
       nodes.forEach(node => node.remove());
     } else {
       article.querySelector('.append-paragraph')?.before(host);
-      host.style.fontSize = '17px';
+      host.style.fontSize = 'var(--reading)';
     }
     const original = source.slice(from, to);
     const initial = from === source.length && source.length ? (source.endsWith('\n\n') ? '' : '\n\n') : '';

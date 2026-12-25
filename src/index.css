@@ -1,8 +1,11 @@
 @import './theme.css';
 
-/* One typeface, a pixel font. It is only crisp when a font pixel covers whole screen pixels: multiples
-   of 11px, or of 5.5px on 2x screens. */
+/* Newsreader is for reading: paragraphs, lists, quotes, tables. Departure Mono is for everything around
+   that: titles, labels, navigation, code. A pixel font is only crisp when a font pixel covers whole
+   screen pixels: multiples of 11px, or of 5.5px on 2x screens. */
 :root {
+  --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --reading: 19px;
   --font: 'Departure Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --text: 22px;
   --small: 11px;
@@ -137,7 +140,7 @@ button {
 
   .reader-content {
     width: 100%;
-    max-width: 720px;
+    max-width: 660px;
     height: auto;
     flex: 0 0 auto;
     margin: auto;
@@ -256,9 +259,25 @@ button {
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Newsreader';
+  src: url('./assets/fonts/Newsreader.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Newsreader';
+  src: url('./assets/fonts/Newsreader-Italic.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 /* Reader Article Styles - e-reader book typography */
 .reader-content {
-  font-family: var(--font);
+  font-family: var(--serif);
+  font-optical-sizing: auto;
   font-synthesis: style;
   color: var(--foreground);
   line-height: 1.55;
@@ -371,12 +390,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content h6 strong {
-  font-family: var(--font);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .reader-content p {
-  font-size: var(--text);
+  font-size: var(--reading);
   font-weight: 400;
   line-height: 1.55;
   margin-top: 0;
@@ -413,7 +431,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content strong {
-  font-weight: 400;
+  font-weight: 600;
   color: var(--bright);
 }
 
@@ -441,7 +459,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content li {
-  font-size: var(--text);
+  font-size: var(--reading);
   line-height: 1.55;
   margin-top: 0;
   margin-bottom: 0.5rem;
@@ -457,7 +475,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   background: transparent;
   padding: 0;
   border-radius: 0;
-  font-size: 1em;
+  font-size: 16.5px;
   font-family: var(--font);
   color: var(--warm);
 }
@@ -505,8 +523,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 /* Language label (top-left) */
 .reader-content .language-label {
-  font-size: 0.75rem;
-  font-weight: 600;
+  font: var(--small)/1.5 var(--font);
   color: var(--muted);
   text-transform: uppercase;
   user-select: none;
@@ -691,6 +708,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .reader-content .image-node figcaption {
+  font-family: var(--font);
   font-size: var(--small);
   color: var(--muted);
   text-align: center;
@@ -710,7 +728,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   width: 100%;
   border-collapse: collapse;
   margin: 1.5rem 0;
-  font-size: var(--text);
+  font-size: var(--reading);
 }
 
 .reader-content th,
