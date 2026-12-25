@@ -51,7 +51,7 @@ function pageHtml({ document, documents, article, assets }) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtml(title)} · zanechee.dev</title>
+    <title>${escapeHtml(title)}${home ? '' : ' · zanechee.dev'}</title>
     <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     ${headMetadata(document, documents)}
     ${assets}

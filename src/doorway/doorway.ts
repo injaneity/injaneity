@@ -81,7 +81,11 @@ export async function startDoorway(doorway: HTMLElement) {
 
   // Screens scrolled. The article frame scrolls on wide screens, the page itself on narrow ones.
   const passed = () => (frame.scrollTop || scrollY) / (opening.offsetHeight || innerHeight);
-  const sunAt = () => clamp(passed() / 1.8);
+  // On phones the door stays above the list, and the title that has come up to it is the one pointed at.
+  const narrow = matchMedia('(max-width: 767px)'), heading = document.querySelector<HTMLElement>('.landing-writing h2')!;
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.landing-writing a')], slugOf = (link: HTMLAnchorElement) => link.pathname.replaceAll('/', '');
+  // The sun is down just before the writing stops.
+  const sunAt = () => clamp(narrow.matches ? scrollY / (heading.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(heading).scrollMarginTop)) / 0.95 : passed() / 1.8);
 
   const tick = (now: number) => {
     const dt = Math.min(50, time ? now - time : 16), follow = 1 - Math.exp(-dt / 120);
@@ -133,8 +137,8 @@ export async function startDoorway(doorway: HTMLElement) {
 
   const point = (slug: string | null) => { pointed = slug; doorway.dataset.shadow = slug ?? ''; go(); };
 
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('.landing-writing a')) {
-    const slug = link.pathname.replaceAll('/', '');
+  for (const link of links) {
+    const slug = slugOf(link);
     if (!(slug in shadows)) continue;
     // Resting on a title counts; crossing one on the way elsewhere does not, nor does one scrolling under a still mouse.
     let resting = 0;
@@ -147,7 +151,15 @@ export async function startDoorway(doorway: HTMLElement) {
     link.addEventListener('focus', () => { if (link.matches(':focus-visible')) point(slug); });
   }
   // Where the page is scrolled to decides the sun, the same every time: on the way to or from the writing, no shadow stays.
-  const scrolled = () => { if (pointed && sunAt() < 1) point(null); else go(); };
+  const scrolled = () => {
+    if (narrow.matches) {
+      const line = doorway.offsetHeight * 0.69, lit = links.filter((link) => link.getBoundingClientRect().top < line).at(-1);
+      for (const link of links) link.toggleAttribute('data-lit', link === lit);
+      const slug = lit && slugOf(lit) in shadows ? slugOf(lit) : null;
+      if (slug !== pointed) { point(slug); return; }
+    } else if (pointed && sunAt() < 1) { point(null); return; }
+    go();
+  };
   frame.addEventListener('scroll', scrolled, { passive: true });
   addEventListener('scroll', scrolled, { passive: true });
   addEventListener('resize', go);

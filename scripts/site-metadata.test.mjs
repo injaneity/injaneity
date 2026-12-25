@@ -26,7 +26,7 @@ test('every markdown page has a canonical URL, description, parseable entity gra
         if (node[property]?.['@id']) assert.ok(ids.has(node[property]['@id']), `${route}: unresolved ${property}`);
       }
     }
-    const title = decode(html.match(/<title>(.*?) · zanechee.dev<\/title>/)[1]);
+    const title = decode(html.match(/<title>(.*?)(?: · zanechee.dev)?<\/title>/)[1]);
     assert.equal(graph.find((node) => node['@id'] === `${site.url}${route}#webpage`).name, title);
     assert.ok(!title.includes('*'), `${route}: markdown leaked into title`);
     const mirror = new URL(html.match(/type="text\/markdown" href="([^"]+)"/)[1]);
