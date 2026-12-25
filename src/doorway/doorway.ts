@@ -11,36 +11,55 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // What scrolls: the article frame on wide screens, the page itself on narrow ones.
 const boxOf = (frame: HTMLElement) => (getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!);
 
-// A visit or a refresh starts at the door. Coming back from an article returns to where the reader was.
+// A visit or a refresh starts at the door. Coming back from a link followed here returns to where the reader was.
 function returnTo(frame: HTMLElement) {
   history.scrollRestoration = 'manual';
   const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   // Without storage, or with it full, coming back starts at the door too.
   const attempt = (work: () => void) => { try { work(); } catch { /* nothing kept */ } };
-  if (visit?.type === 'back_forward') attempt(() => { boxOf(frame).scrollTop = Number(sessionStorage.getItem('doorway')); });
-  addEventListener('pagehide', () => attempt(() => sessionStorage.setItem('doorway', String(boxOf(frame).scrollTop))));
+  if (visit?.type === 'reload') boxOf(frame).scrollTop = 0;
+  attempt(() => {
+    if (visit?.type === 'back_forward') boxOf(frame).scrollTop = Number(sessionStorage.getItem('doorway'));
+    sessionStorage.removeItem('doorway');
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('a[href]')) attempt(() => sessionStorage.setItem('doorway', String(boxOf(frame).scrollTop)));
+  });
+}
+
+// How far down the intro is all in view, but never past its first line.
+function introAt(frame: HTMLElement, opening: HTMLElement) {
+  const box = boxOf(frame), intro = opening.nextElementSibling!.getBoundingClientRect(), view = box === frame ? frame.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+  return box.scrollTop + Math.min(intro.top - view.top, intro.bottom - view.bottom);
 }
 
 // Hold a moment and then scroll to the intro. Anything the reader does ends it for good.
 function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
   const box = boxOf(frame);
-  const intro = opening.nextElementSibling!.getBoundingClientRect();
   if (box.scrollTop > 1 || location.hash || document.body.hasAttribute('data-drafting')) { done(); return; }
-  // Far enough to show the whole intro, but never past its first line.
-  const end = Math.min(intro.top - (box === frame ? frame.getBoundingClientRect().top : 0), intro.bottom - (box === frame ? frame.getBoundingClientRect().bottom : innerHeight));
-  if (calm) { box.scrollTop = end; done(); return; }
   const stop = new AbortController();
   stop.signal.addEventListener('abort', done);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) addEventListener(type, () => stop.abort(), { passive: true, capture: true, signal: stop.signal });
   let spent = -1100, time = 0, at = box.scrollTop;
   const step = (now: number) => {
-    // A position we did not set means something else is scrolling: a scrollbar, a restored visit, a link.
+    // A position we did not set means something else is scrolling: a scrollbar, or a reader who began before this loaded.
     if (Math.abs(box.scrollTop - at) > 24 || document.body.hasAttribute('data-drafting')) stop.abort();
     if (stop.signal.aborted) return;
     spent += time ? Math.min(50, now - time) : 0;
     time = now;
-    if (spent > 0) { box.scrollTop = end * ease(clamp(spent / 2400)); at = box.scrollTop; }
+    if (spent > 0 && calm) { fade(); return; }
+    if (spent > 0) { box.scrollTop = introAt(frame, opening) * ease(clamp(spent / 2400)); at = box.scrollTop; }
     if (spent < 2400) requestAnimationFrame(step); else stop.abort();
+  };
+  // For a reader who asked for less motion, the intro fades in instead.
+  const fade = () => {
+    const turn = (from: number, to: number) => document.body.animate({ opacity: [from, to] }, { duration: 450, easing: 'ease-in-out', fill: 'forwards' });
+    const out = turn(1, 0);
+    void out.finished.then(() => {
+      if (!stop.signal.aborted) box.scrollTop = introAt(frame, opening);
+      const back = turn(0, 1);
+      void back.finished.then(() => { out.cancel(); back.cancel(); stop.abort(); });
+    });
   };
   requestAnimationFrame(step);
 }
@@ -85,19 +104,29 @@ export function startDoorway(doorway: HTMLElement) {
   const canvas = document.createElement('canvas');
   const frame = document.querySelector<HTMLElement>('.article-frame')!, opening = document.querySelector<HTMLElement>('.landing-open')!;
   let render: Awaited<ReturnType<typeof createLight>> = null;
-  let scene = '', day = 1, slide = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
+  let scene = '', day = 1, slide = 0, shrink = 1, fit = 1, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0, detail = 1, warm = 0;
 
-  // Some phone browsers change the height of the screen as their bars hide. Keep the first one until the phone is turned.
+  // Some phone browsers change the height of the screen as their bars hide, which takes a scroll.
+  // So once the page has moved, keep the height it had until the phone is turned.
+  const root = document.documentElement.style, title = opening.nextElementSibling!.querySelector('h1');
   let width = 0;
   const measure = () => {
-    if (innerWidth === width) return;
+    if (innerWidth === width && scrollY > 1) return;
     width = innerWidth;
-    document.documentElement.style.removeProperty('--screen');
-    if (matchMedia('(max-width: 767px)').matches && opening.offsetHeight) document.documentElement.style.setProperty('--screen', `${opening.offsetHeight}px`);
+    for (const name of ['--screen', '--fit']) root.removeProperty(name);
+    fit = 1;
+    const screen = opening.offsetHeight;
+    if (!matchMedia('(max-width: 767px)').matches || !screen || !title) return;
+    // The door and its floor take up 0.528 of the screen; the intro gets what it needs, and the door the rest.
+    const intro = opening.nextElementSibling!.getBoundingClientRect().bottom - title.getBoundingClientRect().top;
+    fit = Math.max(0.55, Math.min(1, (screen - intro - 8) / (screen * 0.528)));
+    root.setProperty('--screen', `${screen}px`);
+    root.setProperty('--fit', fit.toFixed(4));
   };
   measure();
+  void document.fonts.ready.then(() => { measure(); go(); });
   returnTo(frame);
 
   // Screens scrolled. The article frame scrolls on wide screens, the page itself on narrow ones.
@@ -113,19 +142,22 @@ export function startDoorway(doorway: HTMLElement) {
     let moving = false;
     time = now;
     const toward = (from: number, to: number) => {
-      if (calm || Math.abs(to - from) < 0.0004) return to;
+      if (to === from) return to;
       moving = true;
+      if (calm || Math.abs(to - from) < 0.0004) return to;
       return from + (to - from) * follow;
     };
     const step = (from: number, to: number, ms: number) => {
-      if (calm || from === to) return to;
+      if (from === to) return to;
       moving = true;
+      if (calm) return to;
       return to > from ? Math.min(to, from + dt / ms) : Math.max(to, from - dt / ms);
     };
     // Alone on the screen the doorway stays in the middle; it makes way once the intro starts to show.
     slide = toward(slide, ease(clamp((passed() - 0.2) / 0.7)));
     sun = toward(sun, sunAt());
     doorway.style.setProperty('--slide', slide.toFixed(4));
+    if (narrow.matches) { shrink = toward(shrink, 1 + (fit - 1) * ease(clamp(scrollY / introAt(frame, opening)))); doorway.style.setProperty('--shrink', shrink.toFixed(4)); }
     if (render) {
       if (pointed && pointed !== scene) {
         // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
@@ -144,14 +176,14 @@ export function startDoorway(doorway: HTMLElement) {
       if (render.lag > 50 && detail > 0.6) { detail *= 0.8; render.lag = 0; }
       // Nothing to draw while the editor hides it, or while it is scrolled away.
       if (!render.busy() && (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200))) {
-        const size = Math.min(1200, Math.round(box.width * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
+        const size = Math.min(1200, Math.round(picture.offsetWidth * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
         if (canvas.width !== size) canvas.width = canvas.height = size;
         render({ ...daylight(sun), ...behind, day: ease(day) }, { sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });
         // Shown once the light has had time to bounce; until then the picture in the page stands in.
         if (first && ++warm === 8) picture.append(canvas);
       }
       // Light bounces once a frame, so let the last few settle.
-      if (moving || first) { settle = 8; moving = true; } else if (settle-- > 0) moving = true;
+      if (moving || first) { settle = 16; moving = true; } else if (settle-- > 0) moving = true;
     }
     if (moving) requestAnimationFrame(tick); else { running = false; time = 0; }
   };
@@ -175,7 +207,7 @@ export function startDoorway(doorway: HTMLElement) {
   // Where the page is scrolled to decides the sun, the same every time: on the way to or from the writing, no shadow stays.
   const scrolled = () => {
     if (narrow.matches) {
-      const line = doorway.offsetHeight * 0.69, lit = links.filter((link) => link.getBoundingClientRect().top < line).at(-1);
+      const line = doorway.offsetHeight / 0.88 * (0.079 + 0.528 * fit), lit = links.filter((link) => link.getBoundingClientRect().top < line).at(-1);
       for (const link of links) link.toggleAttribute('data-lit', link === lit);
       const slug = lit && slugOf(lit) in shadows ? slugOf(lit) : null;
       if (slug !== pointed) { point(slug); return; }
