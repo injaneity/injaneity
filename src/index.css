@@ -1260,6 +1260,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   /* Room for the last title to reach the door, even with the browser's bars hidden. */
   .landing-writing { padding-bottom: calc(100lvh - var(--screen) * 0.032 - var(--door) * 0.63 - 7rem); }
   .landing-writing :is(h2, a) { scroll-margin-top: calc(var(--screen) * 0.032 + var(--door) * 0.63); }
+  /* The scroll to the intro stops before its title goes behind the door. */
+  [data-page-slug='00-landing'] .reader-content h1 { scroll-margin-top: calc(var(--door) * 0.63); }
 }
 
 @media (min-width: 768px) {

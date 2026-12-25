@@ -26,15 +26,17 @@ function returnTo(frame: HTMLElement) {
   });
 }
 
-// How far down the intro is all in view, but never past its first line.
+// How far down the intro is all in view, but never past its first line, nor on phones with its title behind the door.
 function introAt(frame: HTMLElement, opening: HTMLElement) {
-  const box = boxOf(frame), intro = opening.nextElementSibling!.getBoundingClientRect(), view = box === frame ? frame.getBoundingClientRect() : { top: 0, bottom: innerHeight };
-  return box.scrollTop + Math.min(intro.top - view.top, intro.bottom - view.bottom);
+  const box = boxOf(frame), article = opening.nextElementSibling!, intro = article.getBoundingClientRect(), title = article.querySelector('h1');
+  const view = box === frame ? frame.getBoundingClientRect() : { top: 0, bottom: opening.offsetHeight };
+  const first = title ? title.getBoundingClientRect().top - parseFloat(getComputedStyle(title).scrollMarginTop) : intro.top;
+  return box.scrollTop + Math.min(intro.top - view.top, first - view.top, intro.bottom - view.bottom);
 }
 
 // Hold a moment and then scroll to the intro. Anything the reader does ends it for good.
 // It runs with Reduce Motion on too: the owner wants the same opening for everyone.
-function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
+function arrive(frame: HTMLElement, opening: HTMLElement, set: () => void, done: () => void) {
   const box = boxOf(frame);
   if (box.scrollTop > 1 || location.hash || document.body.hasAttribute('data-drafting')) { done(); return; }
   const stop = new AbortController();
@@ -50,7 +52,9 @@ function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
     if (stop.signal.aborted) return;
     spent += time ? Math.min(50, now - time) : 0;
     time = now;
-    if (spent > 0) {
+    // The height of the screen may only be known once the browser's bars are in place.
+    if (spent <= 0) set();
+    else {
       const to = (introAt(frame, opening) + rest) * ease(clamp(spent / 2400));
       box.scrollTop = box === frame ? to : Math.floor(to);
       at = box.scrollTop;
@@ -105,23 +109,25 @@ export function startDoorway(doorway: HTMLElement) {
   let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0, detail = 1, warm = 0, ray = '';
 
-  // Some phone browsers change the height of the screen as their bars hide, which takes a scroll.
+  // Some phone browsers lay a bar over the end of the page, which then has less to show than its full height.
+  // And some change that height as their bars hide, which takes a scroll.
   // So once the page has moved, keep the height it had until the phone is turned.
   const root = document.documentElement.style, title = opening.nextElementSibling!.querySelector('h1');
-  let width = 0, begun = false;
+  let width = 0, seen = 0, begun = false;
   const measure = () => {
     begun ||= scrollY > 1;
-    if (innerWidth === width && begun) return;
-    width = innerWidth;
+    const { clientWidth } = document.documentElement, height = innerHeight;
+    if (clientWidth === width && (begun || height === seen)) return;
+    [width, seen] = [clientWidth, height];
     for (const name of ['--screen', '--intro']) root.removeProperty(name);
-    const screen = opening.offsetHeight;
+    const screen = Math.min(opening.offsetHeight, height);
     if (!matchMedia('(max-width: 767px)').matches || !screen || !title) return;
     const intro = opening.nextElementSibling!.getBoundingClientRect().bottom - title.getBoundingClientRect().top;
     root.setProperty('--screen', `${screen}px`);
     root.setProperty('--intro', `${Math.ceil(intro) + 4}px`);
   };
   measure();
-  void document.fonts.ready.then(() => { measure(); go(); });
+  void document.fonts.ready.then(() => { seen = 0; measure(); go(); });
   returnTo(frame);
 
   // Screens scrolled. The article frame scrolls on wide screens, the page itself on narrow ones.
@@ -132,7 +138,7 @@ export function startDoorway(doorway: HTMLElement) {
   // How far down the screen the writing and its titles stop, just below the door.
   const stopAt = () => parseFloat(getComputedStyle(heading).scrollMarginTop);
   // How much of the way to the intro the page has come, by the height the screen had at first.
-  const riseAt = () => clamp(scrollY / Math.max(1, opening.nextElementSibling!.getBoundingClientRect().bottom + scrollY - opening.offsetHeight));
+  const riseAt = () => clamp(scrollY / Math.max(1, introAt(frame, opening)));
   // The sun is down just before the writing stops.
   const sunAt = () => clamp(narrow.matches ? scrollY / (heading.getBoundingClientRect().top + scrollY - stopAt()) / 0.95 : passed() / 1.8);
 
@@ -221,5 +227,5 @@ export function startDoorway(doorway: HTMLElement) {
   go();
   // Nothing waits for the light: until it is ready the picture in the page moves on its own.
   createLight(canvas).then((light) => { render = light; light?.lost.then(() => { render = null; canvas.remove(); }); go(); }, () => {});
-  arrive(frame, opening, () => holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, document.querySelector<HTMLElement>('.landing-writing')!]));
+  arrive(frame, opening, measure, () => holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, document.querySelector<HTMLElement>('.landing-writing')!]));
 }
