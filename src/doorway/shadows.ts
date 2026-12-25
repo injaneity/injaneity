@@ -84,8 +84,10 @@ const shadows: Record<string, (t: number) => Scene> = {
 };
 
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
-// The sun behind the wall crosses the roof light, from white to amber.
-export const daylight = (t: number): Scene => ({ sun: [0.42 - 0.525 * t, 1, -0.17], tint: mix([1, 0.93, 0.82], [1, 0.42, 0.1], Math.min(1, t * 1.25)) });
+// The sun behind the wall crosses the roof light and goes down: cool and steep on the first screen, plain daylight by
+// the intro, and at the writing low and red, throwing the shadows of the beams across the wall.
+const SKY: Rgb[] = [[0.8, 0.93, 1.08], [1, 0.8, 0.52], [0.6, 0.2, 0.065]];
+export const daylight = (t: number): Scene => ({ sun: [0.42 - 1.12 * t, 1, -0.17], tint: t < 0.55 ? mix(SKY[0], SKY[1], t / 0.55) : mix(SKY[1], SKY[2], (t - 0.55) / 0.45) });
 export const sceneOf = (name: string, t: number) => (shadows[name] ?? daylight)(t);
 
 // On the way from one arrangement to another the opening widens or narrows and the pieces slide into place.

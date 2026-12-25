@@ -41,6 +41,10 @@ export async function startDoorway(doorway: HTMLElement) {
   let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0;
 
+  // Screens scrolled. The article frame scrolls on wide screens, the page itself on narrow ones.
+  const passed = () => (frame.scrollTop || scrollY) / (opening.offsetHeight || innerHeight);
+  const sunAt = () => clamp(passed() / 1.8);
+
   const tick = (now: number) => {
     const dt = Math.min(50, time ? now - time : 16), follow = 1 - Math.exp(-dt / 120);
     let moving = false;
@@ -55,13 +59,10 @@ export async function startDoorway(doorway: HTMLElement) {
       moving = true;
       return to > from ? Math.min(to, from + dt / ms) : Math.max(to, from - dt / ms);
     };
-    // The article frame scrolls on wide screens, the page itself on narrow ones.
-    const passed = frame.scrollTop || scrollY, height = opening.offsetHeight || innerHeight;
-    slide = toward(slide, ease(clamp(passed / (height * 0.9))));
-    sun = toward(sun, clamp(passed / (height * 1.8)));
+    slide = toward(slide, ease(clamp(passed() / 0.9)));
+    sun = toward(sun, sunAt());
     doorway.style.setProperty('--slide', slide.toFixed(4));
     if (render) {
-      if (pointed && passed < height * 0.5) pointed = null;
       if (pointed && pointed !== scene) {
         // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
         shown = day === 1 ? 0 : 1;
@@ -85,15 +86,25 @@ export async function startDoorway(doorway: HTMLElement) {
   };
   const go = () => { if (!running) { running = true; requestAnimationFrame(tick); } };
 
+  const point = (slug: string | null) => { pointed = slug; doorway.dataset.shadow = slug ?? ''; go(); };
+
   for (const link of document.querySelectorAll<HTMLAnchorElement>('.landing-writing a')) {
     const slug = link.pathname.replaceAll('/', '');
     if (!(slug in shadows)) continue;
-    const point = () => { pointed = slug; go(); };
-    link.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') point(); });
-    link.addEventListener('focus', point);
+    // Resting on a title counts; crossing one on the way elsewhere does not, nor does one scrolling under a still mouse.
+    let resting = 0;
+    const leave = () => { clearTimeout(resting); resting = 0; };
+    link.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' && (event.movementX || event.movementY)) resting ||= window.setTimeout(() => point(slug), 90);
+    });
+    link.addEventListener('pointerleave', leave);
+    frame.addEventListener('scroll', leave, { passive: true });
+    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) point(slug); });
   }
-  frame.addEventListener('scroll', go, { passive: true });
-  addEventListener('scroll', go, { passive: true });
+  // Where the page is scrolled to decides the sun, the same every time: on the way to or from the writing, no shadow stays.
+  const scrolled = () => { if (pointed && sunAt() < 1) point(null); else go(); };
+  frame.addEventListener('scroll', scrolled, { passive: true });
+  addEventListener('scroll', scrolled, { passive: true });
   addEventListener('resize', go);
   go();
   arrive(frame, opening);

@@ -46,7 +46,9 @@ fn direct(p: vec3f, n: vec3f) -> vec3f {
   var e = vec3f(0);
   if (S.day > 0.) {
     let sun = normalize(S.sun.xyz); let s = (11.4 - p.y) / sun.y; let q = p + sun * s; let top = q + sun * .6 / sun.y; let w = .007 * s;
-    e = S.tint.rgb * 15. * S.day * max(dot(n, sun), 0.) * band(q.z, 16.2, 18.2, w) * band(top.x, -4., 4., w);
+    e = S.tint.rgb * 15. * S.day * max(dot(n, sun), 0.) * band(q.z, 16.2, 18.2, w) * band(top.x, -9.4, 4., w);
+    // Beams over the far end of the roof light, which only the low sun shines between.
+    for (var i = 0; i < 4; i++) { let x = -8.9 + 1.25 * f32(i); e *= 1. - band(q.x, x, x + .32, w); }
     for (var i = 0; i < 6; i++) {
       let v = vec3f(f32(i % 3) * 2.67 - 2.67, 11.4, 16.65 + .9 * f32(i / 3)) - p; let d = length(v); let c = max(dot(v, n) / d, 0.);
       e += min(c * v.y / d * 14.4 / (3.14 * d * d), 4.) / 6. * S.day * vec3f(1.05, 1.26, 1.53);
