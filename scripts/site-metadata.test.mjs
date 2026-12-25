@@ -76,7 +76,7 @@ test('every article opens with a doorway picture that exists, and home links to 
   for (const [route, html] of htmlByRoute) {
     if (!html.includes('"@type":"BlogPosting"')) continue;
     const picture = html.match(/<div class="doorway doorway-top"[^]*?<img src="([^"]+)"/)?.[1];
-    assert.ok(picture && (await stat(path.join(dist, picture))).isFile(), `${route}: doorway picture`);
+    assert.ok(picture && (await stat(path.join(dist, picture.split('?')[0]))).isFile(), `${route}: doorway picture`);
     assert.ok(home.match(/<nav class="landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
   }
 });
