@@ -45,13 +45,16 @@ fn band(x: f32, a: f32, b: f32, w: f32) -> f32 { return smoothstep(a - w, a + w,
 fn direct(p: vec3f, n: vec3f) -> vec3f {
   var e = vec3f(0);
   if (S.day > 0.) {
-    let sun = normalize(S.sun.xyz); let s = (11.4 - p.y) / sun.y; let q = p + sun * s; let top = q + sun * .6 / sun.y; let w = .007 * s;
-    e = S.tint.rgb * 15. * S.day * max(dot(n, sun), 0.) * band(q.z, 16.2, 18.2, w) * band(top.x, -9.4, 4., w);
-    // Beams over the far end of the roof light, which only the low sun shines between.
-    for (var i = 0; i < 4; i++) { let x = -8.9 + 1.25 * f32(i); e *= 1. - band(q.x, x, x + .32, w); }
+    let sun = normalize(S.sun.xyz); let s = (11.4 - p.y) / sun.y; let q = p + sun * s; let top = q + sun * .6 / sun.y;
+    // The lower the sun, the softer its edges, and the redder: blue and green give out first.
+    let dusk = smoothstep(.1, .56, -sun.x); let w = .007 * s * (1. + 9. * dusk);
+    let k = band(q.z, 16.2, 18.2 + 2. * dusk, w) * band(top.x, -7.35, 4., w);
+    // The last of it stays on the wall: a sliver on the floor beneath looks like a strip light.
+    let rests = 1. - smoothstep(0., .5, dusk) * step(.5, n.y);
+    e = S.tint.rgb * 15. * S.day * rests * max(dot(n, sun), 0.) * pow(vec3f(k), 1. + dusk * vec3f(0., .55, 1.1));
     for (var i = 0; i < 6; i++) {
       let v = vec3f(f32(i % 3) * 2.67 - 2.67, 11.4, 16.65 + .9 * f32(i / 3)) - p; let d = length(v); let c = max(dot(v, n) / d, 0.);
-      e += min(c * v.y / d * 14.4 / (3.14 * d * d), 4.) / 6. * S.day * vec3f(1.05, 1.26, 1.53);
+      e += min(c * v.y / d * 14.4 / (3.14 * d * d), 4.) / 6. * S.day * mix(vec3f(1.05, 1.26, 1.53), vec3f(.95, .72, 1.05), dusk);
     }
     e *= 3.52; // the sun is let in brighter than the lamps
   }
