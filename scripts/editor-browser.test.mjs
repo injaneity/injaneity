@@ -307,3 +307,19 @@ test('only resting on a title changes the shadow, and scrolling gives the light 
   await page.waitForTimeout(250);
   assert.equal(await doorway.getAttribute('data-shadow'), '');
 });
+
+test('the doorway stays centred until the intro shows', async t => {
+  const { page } = await setup(t, { owner: false });
+  await page.keyboard.press('Shift');
+  const at = async screens => {
+    await page.evaluate(k => { const frame = document.querySelector('.article-frame'); frame.scrollTop = frame.clientHeight * k; }, screens);
+    await page.waitForTimeout(900);
+    return page.evaluate(() => {
+      const box = document.querySelector('.doorway-open .doorway-picture').getBoundingClientRect();
+      return { off: (box.left + box.right - innerWidth) / 2, intro: document.querySelector('.reader-content h1').getBoundingClientRect().top < document.querySelector('.article-frame').getBoundingClientRect().bottom };
+    });
+  };
+  for (const screens of [0, 0.05, 0.12, 0.19]) assert.deepEqual(await at(screens), { off: 0, intro: false });
+  const { off, intro } = await at(1);
+  assert.ok(intro && off > 200);
+});

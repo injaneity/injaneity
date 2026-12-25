@@ -59,7 +59,8 @@ export async function startDoorway(doorway: HTMLElement) {
       moving = true;
       return to > from ? Math.min(to, from + dt / ms) : Math.max(to, from - dt / ms);
     };
-    slide = toward(slide, ease(clamp(passed() / 0.9)));
+    // Alone on the screen the doorway stays in the middle; it makes way once the intro starts to show.
+    slide = toward(slide, ease(clamp((passed() - 0.2) / 0.7)));
     sun = toward(sun, sunAt());
     doorway.style.setProperty('--slide', slide.toFixed(4));
     if (render) {
