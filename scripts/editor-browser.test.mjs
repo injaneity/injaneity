@@ -276,11 +276,10 @@ test('home scrolls itself to the intro, unless the reader scrolls first', async 
   await page.mouse.move(640, 450);
   await expect.poll(() => place(page), { intervals: [20] }).toBeGreaterThan(20);
   await page.mouse.wheel(0, -40);
-  await page.waitForTimeout(400);
-  const left = await place(page);
+  // It gives up on the intro and rests at the nearer stop, the door.
+  await expect.poll(() => place(page)).toBe(0);
   await page.waitForTimeout(1500);
-  assert.equal(await place(page), left);
-  assert.ok(left < 700);
+  assert.equal(await place(page), 0);
 });
 
 test('only resting on a title changes the shadow, and scrolling gives the light back to the sun', async t => {
@@ -312,7 +311,7 @@ test('the doorway stays centred until the intro shows', async t => {
   const { page } = await setup(t, { owner: false });
   await page.keyboard.press('Shift');
   const at = async screens => {
-    await page.evaluate(k => { const frame = document.querySelector('.article-frame'); frame.scrollTop = frame.clientHeight * k; }, screens);
+    await page.evaluate(k => { delete document.documentElement.dataset.stops; const frame = document.querySelector('.article-frame'); frame.scrollTop = frame.clientHeight * k; }, screens);
     await page.waitForTimeout(900);
     return page.evaluate(() => {
       const box = document.querySelector('.doorway-open .doorway-picture').getBoundingClientRect();
@@ -322,4 +321,18 @@ test('the doorway stays centred until the intro shows', async t => {
   for (const screens of [0, 0.05, 0.12, 0.19]) assert.deepEqual(await at(screens), { off: 0, intro: false });
   const { off, intro } = await at(1);
   assert.ok(intro && off > 200);
+});
+
+test('the door, the intro and the writing each hold the page', async t => {
+  const { page } = await setup(t, { owner: false });
+  await expect(page.locator('html')).toHaveAttribute('data-stops', '', { timeout: 8000 });
+  await page.evaluate(() => { document.querySelector('.article-frame').scrollTop = 0; });
+  const screens = () => page.evaluate(() => { const frame = document.querySelector('.article-frame'); return frame.scrollTop / frame.clientHeight; });
+  await page.mouse.move(1000, 450);
+  for (const [notch, stop] of [[120, 1], [120, 2], [-120, 1], [-120, 0]]) {
+    await page.mouse.wheel(0, notch);
+    await expect.poll(screens).toBe(stop);
+    await page.waitForTimeout(700);
+    assert.equal(await screens(), stop);
+  }
 });

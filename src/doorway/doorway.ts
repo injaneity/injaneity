@@ -9,14 +9,15 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Hold a moment and then scroll to the intro. Anything the reader does ends it for good.
-function arrive(frame: HTMLElement, opening: HTMLElement) {
+function arrive(frame: HTMLElement, opening: HTMLElement, done: () => void) {
   const box = getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!;
   const intro = opening.nextElementSibling!.getBoundingClientRect();
-  if (box.scrollTop > 1 || location.hash || document.body.hasAttribute('data-drafting')) return;
+  if (box.scrollTop > 1 || location.hash || document.body.hasAttribute('data-drafting')) { done(); return; }
   // Far enough to show the whole intro, but never past its first line.
   const end = Math.min(intro.top - (box === frame ? frame.getBoundingClientRect().top : 0), intro.bottom - (box === frame ? frame.getBoundingClientRect().bottom : innerHeight));
-  if (calm) { box.scrollTop = end; return; }
+  if (calm) { box.scrollTop = end; done(); return; }
   const stop = new AbortController();
+  stop.signal.addEventListener('abort', done);
   for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) addEventListener(type, () => stop.abort(), { passive: true, capture: true, signal: stop.signal });
   let spent = -900, time = 0, at = box.scrollTop;
   const step = (now: number) => {
@@ -29,6 +30,41 @@ function arrive(frame: HTMLElement, opening: HTMLElement) {
     if (spent < 2400) requestAnimationFrame(step); else stop.abort();
   };
   requestAnimationFrame(step);
+}
+
+// The door, the intro and the writing each hold the page (scroll-snap in index.css, once data-stops is set).
+// Snapping would fight the scroll in arrive(), so it starts after that.
+function holdStops(frame: HTMLElement, sections: HTMLElement[]) {
+  const wide = () => getComputedStyle(frame).overflowY === 'auto';
+  const stops = () => sections.map((section) => Math.round(section.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop));
+  const glide = (top: number) => frame.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+  let idle = 0;
+  const rest = () => {
+    clearTimeout(idle);
+    idle = window.setTimeout(() => {
+      // Turning snapping on between two stops would jump, so go to the nearer one first.
+      const near = stops().reduce((a, b) => (Math.abs(b - frame.scrollTop) < Math.abs(a - frame.scrollTop) ? b : a));
+      if (wide() && frame.scrollTop < stops().at(-1)! && Math.abs(near - frame.scrollTop) > 2 && !document.body.hasAttribute('data-drafting')) { glide(near); rest(); return; }
+      for (const box of [frame, window]) box.removeEventListener('scroll', rest);
+      document.documentElement.dataset.stops = '';
+    }, 160);
+  };
+  for (const box of [frame, window]) box.addEventListener('scroll', rest, { passive: true });
+  rest();
+  // One notch of a mouse wheel is too short to leave a stop and would spring back, so a notch goes to the next one.
+  let until = 0;
+  frame.addEventListener('wheel', (event) => {
+    const { wheelDeltaY = 0 } = event as WheelEvent & { wheelDeltaY?: number };
+    if (Math.abs(wheelDeltaY) < 120 || wheelDeltaY === -3 * event.deltaY || event.ctrlKey || !wide() || document.body.hasAttribute('data-drafting')) return;
+    const down = event.deltaY > 0, at = frame.scrollTop, all = stops();
+    const next = down ? all.find((top) => top > at + 4) : all.filter((top) => top < at - 4).at(-1);
+    // Inside a long list the wheel scrolls as usual.
+    if (next === undefined || at > all.at(-1)! + 4) return;
+    event.preventDefault();
+    if (event.timeStamp < until) return;
+    until = event.timeStamp + 600;
+    glide(next);
+  }, { passive: false });
 }
 
 export async function startDoorway(doorway: HTMLElement) {
@@ -108,5 +144,5 @@ export async function startDoorway(doorway: HTMLElement) {
   addEventListener('scroll', scrolled, { passive: true });
   addEventListener('resize', go);
   go();
-  arrive(frame, opening);
+  arrive(frame, opening, () => holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, document.querySelector<HTMLElement>('.landing-writing')!]));
 }
