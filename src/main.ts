@@ -146,7 +146,7 @@ function initReaderAlignment() {
 // Only the home page's doorway moves; on articles it is a plain image.
 function initDoorway() {
   const doorway = $<HTMLElement>('.doorway-open');
-  if (doorway) void import('./doorway').then(({ startDoorway }) => startDoorway(doorway));
+  if (doorway) void import('./doorway/doorway').then(({ startDoorway }) => startDoorway(doorway));
 }
 
 addEventListener('DOMContentLoaded', () => [initCopyButtons, initOwnerControls, initReaderAlignment, initDoorway].forEach((init) => init()));

@@ -264,3 +264,21 @@ test('inline highlights add no word spacing and paragraph gaps stay consistent',
   await page.screenshot({ path: path.join(tmpdir(), 'portfolio-spacing.png') });
   assert.equal(await stored(page), source);
 });
+
+test('home scrolls itself to the intro, unless the reader scrolls first', async t => {
+  const place = page => page.evaluate(() => document.querySelector('.article-frame').scrollTop || scrollY);
+  for (const mobile of [false, true]) {
+    const { page } = await setup(t, { owner: false, mobile });
+    await expect(page.locator('.reader-content h1')).toBeInViewport({ timeout: 8000 });
+    await expect(page.locator('.reader-content > p').last()).toBeInViewport({ ratio: 1, timeout: 8000 });
+  }
+  const { page } = await setup(t, { owner: false });
+  await page.mouse.move(640, 450);
+  await expect.poll(() => place(page), { intervals: [20] }).toBeGreaterThan(20);
+  await page.mouse.wheel(0, -40);
+  await page.waitForTimeout(400);
+  const left = await place(page);
+  await page.waitForTimeout(1500);
+  assert.equal(await place(page), left);
+  assert.ok(left < 700);
+});

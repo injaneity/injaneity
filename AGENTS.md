@@ -52,7 +52,7 @@ Markdown files live in `src/content/` and are loaded dynamically using Vite's `?
 
 ### Styling System
 
-Plain CSS. Article styles are in `src/index.css` under `.reader-content`. The site is black and paper white, with colour left to the doorway pictures; the palette is `src/theme.css`, and a test rejects hard-coded colours elsewhere. Two typefaces, both self-hosted: Newsreader (`--serif`, `--reading`) for anything read at length, and Departure Mono (`--font`) for titles, labels, navigation and code. Departure Mono is a pixel font with one weight: use `--text`, `--small` or a multiple of 11px so it stays crisp, and mark emphasis with brightness. Path alias `@/` maps to `src/`.
+Plain CSS. Article styles are in `src/index.css` under `.reader-content`. The site is black and paper white, with colour left to the doorway pictures; the palette is `src/theme.css`, and a test rejects hard-coded colours elsewhere. Two typefaces, both self-hosted: Newsreader (`--serif`, `--reading`) for titles, headings and text, and Departure Mono (`--font`) as the accent, for dates, labels, navigation and code. Departure Mono is a pixel font with one weight: use `--text`, `--small` or a multiple of 11px so it stays crisp, and mark emphasis with brightness. Path alias `@/` maps to `src/`.
 
 ### Build Configuration
 
@@ -62,7 +62,7 @@ Plain CSS. Article styles are in `src/index.css` under `.reader-content`. The si
 
 ## The Doorway
 
-Home and every article open on a rendered doorway (`.doorway` in `src/index.css`, markup in `scripts/generate-site.mjs`). Each article's shadow is described in `scripts/doorway/stencils.mjs` by slug and rendered to `public/doorway/<slug>/00–12.webp` with `npm run doorway <slug>` (needs a GPU, ffmpeg and Playwright's Chromium; add `-- --draft` for a quick look). Keep shadows grounded: real things in believable light, never icons. Articles without one fall back to daylight. Only home runs `src/doorway.ts`.
+Home and every article open on a lit doorway (`.doorway` in `src/index.css`, markup in `scripts/generate-site.mjs`). On home it is live: `src/doorway/light.ts` is a small WebGPU renderer, exact direct light plus 3D radiance sweeping for the bounces, and `src/doorway/doorway.ts` moves it. Each article's shadow is described by slug in `src/doorway/shadows.ts`; `npm run doorway <slug>` takes the still its page shows, `public/doorway/<slug>.webp` (needs a GPU, ffmpeg and Playwright's Chromium). Without WebGPU home shows the daylight still. Keep shadows grounded: real things in believable light, never icons. Articles without one fall back to daylight. Only home runs `src/doorway.ts`.
 
 ## Content Management
 

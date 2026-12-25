@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "doorway": "node scripts/doorway/render.mjs",
+    "doorway": "node scripts/doorway.mjs",
     "test:site": "node --test scripts/site-metadata.test.mjs scripts/theme.test.mjs scripts/editor.test.mjs scripts/auth.test.mjs scripts/pages-auth.test.mjs scripts/auth-runtime.test.mjs scripts/content.test.mjs",
     "test:editor": "node --test scripts/editor-browser.test.mjs"
   },
@@ -21,6 +21,7 @@
     "@codemirror/view": "^6.43.13",
     "@eslint/js": "^9.36.0",
     "@playwright/test": "^1.63.0",
+    "@webgpu/types": "^0.1.74",
     "eslint": "^9.36.0",
     "globals": "^16.4.0",
     "rehype-highlight": "^7.0.2",

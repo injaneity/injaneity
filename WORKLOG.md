@@ -3,9 +3,10 @@
 ## 2026-12-25 — The doorway
 
 - Request: bring the lit doorway from the Lintel study to this site, simplified. Home is one page: the doorway slides right as you scroll and the intro sits beside it, followed by the writing. An article moves the doorway to the top, with a shadow of its own.
-- The pictures are path-traced ahead of time (`scripts/doorway/`). Pages stay static: articles use a plain image, the move between pages is a CSS view transition, and only home loads a script (`src/doorway.ts`).
-- Shadows come from things that could stand in a room, not icons. An article with no stencil yet gets plain daylight. To add one, draw it in `scripts/doorway/stencils.mjs` and run `npm run doorway <slug>`.
-- Replaced the generated pi palette and its vendored generator with black and paper white, and Sohne and Geist Mono with Departure Mono (OFL). Newsreader stays for the reading text, now self-hosted, so no font requests leave the site.
+- Home opens on the doorway alone, then scrolls itself to the intro. Any wheel, touch, key, click or outside scroll ends that for good; with reduced motion it starts at the intro.
+- Home's doorway is lit live with WebGPU (`src/doorway/light.ts`): direct light is exact per pixel, bounced light is 3D radiance sweeping. The room never changes, so what each cell sees is swept once and only relit after that. It was matched by eye to a path tracer, which is gone. Articles use a still from the same renderer; the move between pages is a CSS view transition, opted into inline because a stylesheet rule was often seen too late.
+- Shadows come from things that could stand in a room, not icons. An article with no stencil yet gets plain daylight. To add one, draw it in `src/doorway/shadows.ts` and run `npm run doorway <slug>`.
+- Replaced the generated pi palette and its vendored generator with black and paper white, and Sohne and Geist Mono with Departure Mono (OFL). Newsreader stays for titles and text, with Departure Mono as the accent, now self-hosted, so no font requests leave the site.
 
 ## 2026-10-20 — Smooth editing while publishing; Backspace joins paragraphs
 

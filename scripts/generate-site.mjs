@@ -35,14 +35,13 @@ async function assetTags() {
   return [...builtIndex.matchAll(/<(?:script|link)\b[^>]*>(?:<\/script>)?/g)].map((match) => match[0]).join('\n    ');
 }
 
-// The lit doorway. Each article has its own shadow, drawn in scripts/doorway/stencils.mjs;
+// The lit doorway. Each article has its own shadow, drawn in src/doorway/shadows.ts;
 // an article without one yet gets plain daylight.
 const doorwayDir = path.join(root, 'public/doorway');
-const shadowOf = (document) => (existsSync(path.join(doorwayDir, document.slug, '12.webp')) ? document.slug : null);
+const shadowOf = (document) => (existsSync(path.join(doorwayDir, `${document.slug}.webp`)) ? document.slug : null);
 const doorway = (className, picture) => `<div class="doorway ${className}" aria-hidden="true"><div class="doorway-picture"><img src="/doorway/${picture}.webp" alt="" width="1000" height="1000" fetchpriority="high"></div></div>`;
 const landingWriting = (documents) => `<nav class="landing-writing" aria-labelledby="landing-writing"><h2 id="landing-writing">Writing</h2>${postsByDate(documents).map((post) => {
-  const shadow = shadowOf(post);
-  return `<a href="${post.href}"${shadow ? ` data-shadow="${escapeHtml(shadow)}"` : ''}>${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`;
+  return `<a href="${post.href}">${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`;
 }).join('')}</nav>`;
 
 function pageHtml({ document, documents, article, assets }) {
@@ -53,16 +52,17 @@ function pageHtml({ document, documents, article, assets }) {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${escapeHtml(title)} · zanechee.dev</title>
+    <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     ${headMetadata(document, documents)}
     ${assets}
   </head>
   <body data-page-slug="${escapeHtml(document.slug)}">
     <a class="skip-link" href="#main-content">skip to content</a>
-    ${home ? doorway('doorway-open', 'daylight/00') : ''}
+    ${home ? doorway('doorway-open', 'daylight') : ''}
     <div class="site-shell">
       <div class="eink-page">
         <header class="reader-header" data-reader-header><p class="reader-header-metadata"><a href="/" rel="author">⎇ zanechee.dev</a></p></header>
-        <main id="main-content" class="article-frame" tabindex="-1" aria-label="${escapeHtml(title)}">${home ? `<div class="landing-open" aria-hidden="true"><p>${site.author}</p></div>` : document.kind === 'article' ? doorway('doorway-top', shadow ? `${shadow}/12` : 'daylight/00') : ''}<article class="reader-content" data-reader-content>${article}</article>${home ? landingWriting(documents) : ''}</main>
+        <main id="main-content" class="article-frame" tabindex="-1" aria-label="${escapeHtml(title)}">${home ? `<div class="landing-open"></div>` : document.kind === 'article' ? doorway('doorway-top', shadow ? shadow : 'daylight') : ''}<article class="reader-content" data-reader-content>${article}</article>${home ? landingWriting(documents) : ''}</main>
         <nav class="reader-footer" aria-label="Primary"><a href="/">about me</a><span aria-hidden="true">·</span><a href="/writing/">writing</a><span aria-hidden="true">·</span><a href="/01-experience/">experience</a></nav>
       </div>
     </div>

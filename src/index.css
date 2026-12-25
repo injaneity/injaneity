@@ -1,7 +1,7 @@
 @import './theme.css';
 
-/* Newsreader is for reading: paragraphs, lists, quotes, tables. Departure Mono is for everything around
-   that: titles, labels, navigation, code. A pixel font is only crisp when a font pixel covers whole
+/* Newsreader sets the page: titles, headings and text. Departure Mono is the accent: dates, labels,
+   navigation, code. A pixel font is only crisp when a font pixel covers whole
    screen pixels: multiples of 11px, or of 5.5px on 2x screens. */
 :root {
   --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
@@ -284,9 +284,9 @@ button {
 }
 
 .reader-content h1 {
-  font-size: 33px;
-  font-weight: 400;
-  font-family: var(--font);
+  font-size: 40px;
+  font-weight: 500;
+  font-family: var(--serif);
   line-height: 1.25;
   margin-top: 0;
   margin-bottom: 1.25rem;
@@ -294,9 +294,9 @@ button {
 }
 
 .reader-content h2 {
-  font-size: 22px;
-  font-weight: 400;
-  font-family: var(--font);
+  font-size: 28px;
+  font-weight: 500;
+  font-family: var(--serif);
   line-height: 1.3;
   margin-top: 2.25rem;
   margin-bottom: 0.75rem;
@@ -304,9 +304,9 @@ button {
 }
 
 .reader-content h3 {
-  font-size: 22px;
-  font-weight: 400;
-  font-family: var(--font);
+  font-size: 23px;
+  font-weight: 500;
+  font-family: var(--serif);
   line-height: 1.4;
   margin-top: 1.75rem;
   margin-bottom: 0.5rem;
@@ -314,7 +314,7 @@ button {
 }
 
 .reader-content .writing-entry h2 {
-  font-size: 22px;
+  font-size: 23px;
   margin: 1.75rem 0 0.5rem;
 }
 
@@ -330,7 +330,7 @@ button {
 
 .article-navigation {
   margin-top: 2rem;
-  font: var(--text)/1.6 var(--font);
+  font: 16.5px/1.6 var(--font);
 }
 
 .skip-link {
@@ -355,10 +355,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
    heading it takes pi's mdHeading; bold segments stay in the heading colour. */
 .reader-content h6 {
   font-family: var(--font);
-  font-size: var(--text);
+  font-size: 16.5px;
   font-weight: 400;
   line-height: 1.6;
-  color: var(--bright);
+  color: var(--muted);
   margin-top: 0;
   margin-bottom: 0.4rem;
 }
@@ -1190,19 +1190,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 .reader-content h1,
 .landing-writing h2 {
-  font: 33px/1.2 var(--font);
+  font: 500 40px/1.15 var(--serif);
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
 .landing-open {
   height: 84svh;
-  text-align: center;
-}
-
-.landing-open p {
-  margin: 0;
-  color: var(--bright);
-  font: 55px/1 var(--font);
 }
 
 [data-drafting] :is(.landing-open, .landing-writing),
@@ -1221,7 +1215,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   display: block;
   padding: 0.75rem 0;
   color: var(--foreground);
-  font: 22px/1.25 var(--font);
+  font: 23px/1.25 var(--serif);
   text-decoration: none;
 }
 
@@ -1261,12 +1255,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
     margin-left: calc(-1 * max(2.5rem, 6vw));
   }
 
-  .landing-open p {
-    padding-top: 1.5svh;
-    font-size: 88px;
-    font-size: round(down, min(9vw, 14svh), 11px);
-  }
-
   [data-page-slug='00-landing']:not([data-drafting]) .reader-content,
   .landing-writing {
     box-sizing: border-box;
@@ -1284,12 +1272,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 @media (min-width: 1100px) {
-  [data-page-slug='00-landing'] .reader-content h1 { font-size: 44px; }
+  [data-page-slug='00-landing'] .reader-content h1 { font-size: 52px; }
 }
 
-/* Between pages the doorway travels from where it was to where it is going. */
+/* Between pages the doorway travels from where it was to where it is going. generate-site.mjs opts in, inline:
+   from a stylesheet the browser can look for it too early and skip the move. */
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
   ::view-transition-group(doorway) { mix-blend-mode: screen; animation-duration: 0.7s; animation-timing-function: cubic-bezier(0.6, 0, 0.1, 1); }
   ::view-transition-old(doorway),
   ::view-transition-new(doorway) { animation-duration: 0.7s; }

@@ -79,9 +79,6 @@ test('every article opens with a doorway picture that exists, and home links to 
     assert.ok(picture && (await stat(path.join(dist, picture))).isFile(), `${route}: doorway picture`);
     assert.ok(home.match(/<nav class="landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
   }
-  for (const [, shadow] of home.matchAll(/data-shadow="([^"]+)"/g)) {
-    for (let i = 0; i < 13; i++) assert.ok((await stat(path.join(dist, 'doorway', shadow, `${String(i).padStart(2, '0')}.webp`))).isFile(), `${shadow}: frame ${i}`);
-  }
 });
 
 test('historical essay slugs redirect to existing canonical pages', async () => {
