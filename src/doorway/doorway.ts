@@ -100,9 +100,10 @@ export function startDoorway(doorway: HTMLElement) {
   // Some phone browsers change the height of the screen as their bars hide, which takes a scroll.
   // So once the page has moved, keep the height it had until the phone is turned.
   const root = document.documentElement.style, title = opening.nextElementSibling!.querySelector('h1');
-  let width = 0;
+  let width = 0, begun = false;
   const measure = () => {
-    if (innerWidth === width && scrollY > 1) return;
+    begun ||= scrollY > 1;
+    if (innerWidth === width && begun) return;
     width = innerWidth;
     for (const name of ['--screen', '--intro']) root.removeProperty(name);
     const screen = opening.offsetHeight;
