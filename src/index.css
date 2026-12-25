@@ -279,6 +279,7 @@ button {
   font-family: var(--sans);
   font-optical-sizing: auto;
   font-synthesis: style;
+  overflow-wrap: break-word;
   color: var(--foreground);
   line-height: 1.55;
 }
