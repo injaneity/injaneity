@@ -75,7 +75,7 @@ export async function startDoorway(doorway: HTMLElement) {
   render?.lost.then(() => canvas.remove());
   let scene = '', day = 1, slide = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
-  let running = false, time = 0, settle = 0, detail = 1, late = 0, warm = 0;
+  let running = false, time = 0, settle = 0, detail = 1, warm = 0;
 
   // Screens scrolled. The article frame scrolls on wide screens, the page itself on narrow ones.
   const passed = () => (frame.scrollTop || scrollY) / (opening.offsetHeight || innerHeight);
@@ -116,11 +116,11 @@ export async function startDoorway(doorway: HTMLElement) {
       moved = step(moved, 1, 1100);
       if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown), ease(moved));
       const box = picture.getBoundingClientRect(), first = warm < 8 && box.width > 0;
-      // A device that keeps falling behind gets fewer pixels, a step at a time, and never a queue of frames. A stray late one is forgiven.
-      if (render.busy()) { if (!first && ++late > 8 && detail > 0.6) { detail *= 0.8; late = 0; } }
+      // A device that keeps falling behind gets fewer pixels, a step at a time, and never a queue of frames.
+      if (first) render.lag = 0;
+      if (render.lag > 50 && detail > 0.6) { detail *= 0.8; render.lag = 0; }
       // Nothing to draw while the editor hides it, or while it is scrolled away.
-      else if (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200)) {
-        late = Math.max(0, late - 0.25);
+      if (!render.busy() && (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200))) {
         const size = Math.min(1200, Math.round(box.width * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
         if (canvas.width !== size) canvas.width = canvas.height = size;
         render({ ...daylight(sun), ...behind, day: ease(day) }, { sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });

@@ -363,7 +363,10 @@ export async function createLight(canvas: HTMLCanvasElement) {
     picture(target); target.draw(3); target.end();
     device.queue.submit([encoder.finish()]);
     pending++;
-    void device.queue.onSubmittedWorkDone().then(() => { pending--; });
+    const sent = performance.now();
+    void device.queue.onSubmittedWorkDone().then(() => { pending--; pace.lag += (performance.now() - sent - pace.lag) / 10; });
   };
-  return Object.assign(render, { lost: device.lost, busy: () => pending > 1 });
+  // `lag` is how many milliseconds a frame has lately taken to finish.
+  const pace = Object.assign(render, { lost: device.lost, busy: () => pending > 1, lag: 0 });
+  return pace;
 }
