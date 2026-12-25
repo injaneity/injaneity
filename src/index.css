@@ -219,15 +219,15 @@ button {
 
 }
 
-/* Text selection uses a quiet graphite wash. */
+/* Selected text is lit by the doorway. Browsers fade a solid selection colour, but leave one that is not quite solid. */
 ::selection {
-  background-color: var(--selected-bg);
-  color: var(--foreground);
+  background-color: color-mix(in srgb, var(--ray) 99%, transparent);
+  color: var(--background);
 }
 
 ::-moz-selection {
-  background-color: var(--selected-bg);
-  color: var(--foreground);
+  background-color: color-mix(in srgb, var(--ray) 99%, transparent);
+  color: var(--background);
 }
 
 /* Search results scrollbar - thin ink line on paper, no track */
@@ -369,7 +369,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   font: var(--small)/1.6 var(--font);
   color: var(--muted);
   text-align: left;
-  text-transform: lowercase;
 }
 
 .reader-content .article-byline:empty { display: none; }
@@ -483,8 +482,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 
 .reader-content code::selection,
 .reader-content code *::selection {
-  background-color: var(--selected-bg);
-  color: var(--foreground);
+  background-color: color-mix(in srgb, var(--ray) 99%, transparent);
+  color: var(--background);
 }
 
 .reader-content pre {
@@ -1227,7 +1226,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   text-decoration: none;
 }
 
-.landing-writing a:is(:hover, :focus-visible, [data-lit]) { color: var(--bright); }
+.landing-writing a:is(:hover, :focus-visible, [data-lit]) { color: var(--ray); }
 
 .landing-writing small {
   display: block;
