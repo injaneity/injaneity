@@ -1168,8 +1168,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   height: var(--size);
 }
 
-/* Raised so that the door and the light on the floor are centred together. */
-.doorway-open .doorway-picture { top: calc(var(--size) * -0.12); }
+/* Raised so that the door and the light on the floor feel centred together. */
+.doorway-open .doorway-picture { top: calc(var(--size) * -0.155); }
 
 /* On an article it sits at the top, cropped to the door and the light it throws on the floor. */
 .doorway-top {
@@ -1200,7 +1200,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 .landing-open {
-  height: 74svh;
+  height: 71svh;
 }
 
 [data-drafting] :is(.landing-open, .landing-writing),
