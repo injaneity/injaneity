@@ -1261,7 +1261,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
     height: auto;
   }
 
-  .doorway-open .doorway-picture { transform: translateX(calc(var(--slide, 0) * 25vw)); }
+  .doorway-open .doorway-picture { top: calc(var(--size) * -0.11); transform: translateX(calc(var(--slide, 0) * 25vw)); }
 
   .doorway-top { margin-top: -1.0625rem; }
 
@@ -1284,7 +1284,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
     max-width: 560px;
     min-height: 100%;
     margin: 0;
-    padding: 0 0 7svh;
+    padding: 0 0 3svh;
     display: flex;
     flex-direction: column;
     justify-content: center;
