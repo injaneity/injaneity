@@ -401,14 +401,14 @@ export async function createLight(canvas: HTMLCanvasElement) {
     // The first few always take long, and after a rest there is no pace to speak of.
     const gap = performance.now() - sent;
     sent += gap;
-    if (done > 12 && gap < 200) pace += (gap - pace) / 12;
+    if (done > 12 && gap < 200) pace += (gap - pace) / 40;
     void device.queue.onSubmittedWorkDone().then(() => { pending--; done++; });
     return true;
   };
   // Never a queue of frames. The browser can be slow to say that one is done, so a few may be on their way.
   const busy = () => pending > 5;
   // Sets the canvas up to be shown at a width, with fewer pixels, a step at a time, on a device that is too slow for them all: one
-  // that manages less than 25 frames a second.
+  // that manages less than 25 frames a second for a few seconds.
   const fit = (width: number) => {
     if (pace > 40 && detail > 0.6) { detail *= 0.8; pace = 16; }
     const size = Math.min(1200, Math.round(width * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;

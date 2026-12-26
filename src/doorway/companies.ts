@@ -1,5 +1,5 @@
 // A sculpture for each company on the home page, keyed by its name. Each takes something from the company's own mark and
-// makes it a thing that could stand or hang in the room; none is the logo. The rules of shadows.ts hold here too.
+// makes it a thing that could stand or hang in the room; none is the logo, but for Codex's, which is asked for. The rules of shadows.ts hold here too.
 import { from } from './ease';
 import { koala, type Pose } from './koala';
 import { COOL, DAY, GREEN, LATE, lamp, lit, ROSE, SEA, WARM } from './lamps';
@@ -14,30 +14,20 @@ const companies: Record<string, (t: number, pose?: Pose) => Scene> = {
     lamps: [lamp(lit(LATE, 1.12), [0, 0], 0.007)],
     pieces: moved(koala({ ...pose, tilt: -0.09 + (pose?.tilt ?? 0) }), from(0.9, 0.04, t), 0.06, 0, 1.22),
   }),
-  // Four slabs leaning in around an empty square, on one leg. Each keeps its own balance.
+  // Four slabs leaning in around an empty square.
   jpmorganchase: (t) => {
     const apart = from(0.6, 0.09, t);
     const slabs = [0, 1, 2, 3].flatMap((k) => moved(moved([bar(-0.42, 0, 0.3, 0, 0.44), bar(0.52, 0, 0.3, -0.22, Math.SQRT2 * 0.44, 0)], 0.04, 0.58 + apart, [0.05, -0.09, 0.03, -0.04][k]), 0, 0, k * PI / 2));
     return {
       lamps: [lamp(lit(COOL, 1.05), [0, 0], 0.009)],
-      pieces: [...moved(slabs, 0, 1.5, from(-1.1, -0.3, t), 1.02), bar(0.14, -2, 0.1, 0.62, 0.06)],
+      pieces: moved(slabs, 0, 1.42, from(-1.1, -0.3, t), 1.08),
     };
   },
-  // A blossom bent from three loops of rod, on its stem.
+  // The mark of Codex, cut from board: a cloud with a prompt in it. In its own units, 24 across and y down.
   openai: (t) => {
-    const [long, wide, count] = [0.5, 0.33, 8];
-    const loop = Array.from({ length: count * 2 + 1 }, (_, i): Point => {
-      const k = i % (count * 2), end = k < count ? 1 : -1, a = ((k % count) / (count - 1) - 0.5) * PI;
-      return [end * (long + wide * cos(a)), end * wide * sin(a)];
-    });
-    const stem: Point[] = [[0.24, -1.6], [0.2, -0.4], [0.14, 0.3], [0.05, 0.98]];
-    return {
-      lamps: [lamp(lit(DAY, 1.1), [0, 0], 0.007)],
-      pieces: [
-        ...moved([0, 1, 2].flatMap((k) => moved(line(loop, 0.105), 0, 0, k * PI / 3)), 0, 1.66, from(-1.4, 0, t) + PI / 6, 0.94),
-        ...line(stem, 0.08, 0.06), ...leaf(0.17, 0.12, 0.6, 0.72, 0.24), ...leaf(0.14, 0.34, 2.6, 0.6, 0.2),
-      ],
-    };
+    const cloud = [[10.6, 6.1], [16.4, 8], [17.9, 13.9], [13.4, 17.9], [7.7, 16], [6.1, 10.1], [12, 12]].map(([x, y]) => disc(x - 12, 12 - y, 6.05));
+    const prompt = hole([...line([[6.55, 8.75], [8.3, 11.7], [6.6, 14.6]].map(([x, y]) => [x - 12, 12 - y]), 1.75), rod(0.75, -3.4, 5.55, -3.4, 1.75)]);
+    return { lamps: [lamp(lit(DAY, 1.1), [0, 0], 0.006)], pieces: moved([...cloud, ...prompt], from(-1, 0, t), 1.4, from(0.7, 0, t), 0.084) };
   },
   // The sea through a porthole.
   'sea-group': (t) => {
