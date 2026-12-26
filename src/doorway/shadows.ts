@@ -99,8 +99,10 @@ const shadows: Record<string, (t: number, pose?: Pose) => Scene> = {
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 
 // The sun behind the wall crosses the roof light and goes down: cool and steep until the intro is past, with the shadow's
-// edge still on the wall, then gold, and at the writing low and red, its light sliding off the wall the other way.
-const PATH = [[0, 0.42], [0.62, 0.285], [1, -0.7]], SKY = [[0, 0.8, 0.93, 1.08], [0.3, 0.6, 0.71, 0.85], [0.62, 0.5, 0.6, 0.73], [0.8, 0.85, 0.62, 0.38], [1, 0.6, 0.2, 0.065]];
+// edge still on the wall, then fading, still cool, until the sunset takes over, low and red, its light sliding off the wall the
+// other way. There is no warm daylight in between: it turns where it is dimmest.
+const PATH = [[0, 0.42], [0.62, 0.285], [0.8, -0.3], [1, -0.7]];
+const SKY = [[0, 0.8, 0.93, 1.08], [0.3, 0.6, 0.71, 0.85], [0.62, 0.5, 0.6, 0.73], [0.77, 0.13, 0.16, 0.21], [0.83, 0.19, 0.08, 0.042], [1, 0.6, 0.2, 0.065]];
 const along = (stops: number[][], t: number) => {
   const next = Math.max(1, stops.findIndex(([at]) => at >= t)), [a, b] = [stops[next - 1], stops[next]];
   return mix(a, b, (t - a[0]) / (b[0] - a[0])).slice(1);

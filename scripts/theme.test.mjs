@@ -32,6 +32,15 @@ test('text stays readable on the page, in the light and on its wash', async () =
   }
 });
 
+test('the light goes from cool straight to the sunset', async () => {
+  const { module: { daylight } } = await runnerImport('src/doorway/shadows.ts', { configFile: false, logLevel: 'error' });
+  const { tint: sunset } = daylight(1);
+  for (let t = 0; t < 1; t += 0.005) {
+    const { tint: [red, green, blue] } = daylight(t);
+    assert.ok(red <= blue || red <= sunset[0], `warm daylight at ${t.toFixed(3)}: ${[red, green, blue]}`);
+  }
+});
+
 test('the koala comes and goes, each time differently, and only by day', async () => {
   const load = (file) => runnerImport(file, { configFile: false, logLevel: 'error' }).then(({ module }) => module);
   const { default: shadows, daylight, sceneOf } = await load('src/doorway/shadows.ts'), { greeting, visit } = await load('src/doorway/koala.ts');
