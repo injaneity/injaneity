@@ -74,7 +74,7 @@ test('writing, RSS, sitemap, and llms index cover the same published source file
       assert.ok(feed.includes(`<link>${site.url}${route}</link>`), route);
     }
   }
-  assert.ok(htmlByRoute.get('/writing/').includes('https://x.com/injaneity/status/2051730711712063994'));
+  assert.ok(hidden.has('/computer-use/') && !hidden.has('/the-internals-of-computer-use/'));
   assert.equal((await readFile(path.join(dist, 'robots.txt'), 'utf8')).includes('Disallow: /'), false);
 });
 

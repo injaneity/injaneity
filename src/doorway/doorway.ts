@@ -123,7 +123,7 @@ export function startDoorway(doorway: HTMLElement) {
   let before: Scene = {}, behind: Scene = {};
   let queued = 0, waiting = 0, time = 0, drawn = 0, warm = 0, ray = '';
   let awake = false, scrolled = false;
-  // What the koala does next, `clock` seconds in, where it can be seen: in the intro by day, or as the company it stands for.
+  // What the koala does next, `clock` seconds in, where it can be seen: beside the intro by day, or as the company it stands for.
   let guest: Visit | null = null, host: Greeting | null = null, clock = 0;
 
   // Some phone browsers lay a bar over the end of the page, which then has less to show than its full height.
@@ -207,7 +207,7 @@ export function startDoorway(doorway: HTMLElement) {
       shown = step(shown, 1, 1600);
       moved = step(moved, 1, 1100);
       if (day === 1) scene = '';
-      const ready = awake && warm === 8 && box.width > 0, intro = ready && day === 1 && sun < 0.71, among = ready && scene === 'cua-ai', act = intro ? guest : among ? host : null;
+      const ready = awake && warm === 8 && box.width > 0, near = narrow.matches ? rise : slide, intro = ready && day === 1 && sun < 0.71 && near > 0.6, among = ready && scene === 'cua-ai', act = intro ? guest : among ? host : null;
       // Waiting takes as long as it takes; what it does is only ever a frame at a time, so that it never jumps.
       if (act) clock += clock < act.wait ? Math.min(spent / 1000, act.wait - clock) : dt / 1000;
       if (!act || clock >= act.wait + act.long) {
@@ -217,7 +217,7 @@ export function startDoorway(doorway: HTMLElement) {
       }
       const next = guest ?? host, wait = next ? next.wait - clock : 0, into = Math.max(0, -wait);
       if (scene) behind = between(before, sceneOf(scene, shown, host?.pose(into)), ease(moved));
-      const light: Scene = { ...daylight(sun, (edge) => guest?.pieces(into, edge, sun) ?? []), ...behind, day: ease(day) }, first = warm < 8 && box.width > 0;
+      const light: Scene = { ...daylight(sun, (edge) => guest?.pieces(into, edge, sun, near) ?? []), ...behind, day: ease(day) }, first = warm < 8 && box.width > 0;
       if (!pointed && !moving) highlight(daylight(sun));
       // Nothing to draw while the editor hides it, or while it is scrolled away. Sixty times a second is enough on any screen.
       let drawing = now - drawn <= 11 || render.busy();

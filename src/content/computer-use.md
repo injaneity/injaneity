@@ -1,5 +1,6 @@
 ---
 kind: page
+hidden: true
 description: Zane Chee's computer use projects and contributions, including pi-computer-use, cua-driver, demos, and technical writeups.
 ---
 
@@ -50,4 +51,4 @@ I've refined my writing style to be friendly to newcomers while preserving the t
 
 > 1. [Batching & Parallelism in Computer Use](/batching-parallelism-computer-use)
 > 2. [Wait, what *exactly* is Computer Use?](/what-exactly-is-computer-use)
-> 3. [The Internals of Computer Use](https://x.com/injaneity/status/2051730711712063994)
+> 3. [The Internals of Computer Use](/the-internals-of-computer-use)

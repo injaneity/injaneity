@@ -40,7 +40,7 @@ It works by interacting with the system in two main ways: as a human would (mous
 
 If you'd like to know more, I have an article on that here (and many more to come, as I deepen my knowledge):
 
-https://x.com/injaneity/status/2051730711712063994
+[The Internals of Computer Use](/the-internals-of-computer-use)
 
 ### So what can Computer Use do?
 

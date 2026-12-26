@@ -140,6 +140,6 @@ export function discoveryFiles(documents) {
     'sitemap.xml': sitemap,
     'feed.xml': feed,
     'robots.txt': `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`,
-    'llms.txt': `# Zane Chee\n\n> Personal website and writing by Zane Chee, a software engineer working on computer use.\n\n## Pages\n\n${links(documents.filter((document) => document.kind !== 'article'))}\n\n## Articles\n\n${links(posts)}\n\n## Formats\n\n- [RSS feed](${site.url}/feed.xml)\n- [Sitemap](${site.url}/sitemap.xml)\n\nEach HTML page links to its Markdown equivalent with rel="alternate".\n`,
+    'llms.txt': `# Zane Chee\n\n> Personal website and writing by Zane Chee, a software engineer working on computer use.\n\n## Pages\n\n${links(documents.filter((document) => document.kind !== 'article' && !document.metadata.hidden))}\n\n## Articles\n\n${links(posts)}\n\n## Formats\n\n- [RSS feed](${site.url}/feed.xml)\n- [Sitemap](${site.url}/sitemap.xml)\n\nEach HTML page links to its Markdown equivalent with rel="alternate".\n`,
   };
 }
