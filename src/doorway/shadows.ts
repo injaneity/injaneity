@@ -12,7 +12,7 @@ import { from } from './ease';
 import type { Pose } from './koala';
 import { EVERYTHING, type Scene } from './light';
 import { COOL, DAY, LATE, lamp, lit, ROSE, WARM } from './lamps';
-import { board, disc, line, moved, rod, type Piece, type Point } from './pieces';
+import { bar, board, disc, line, moved, rod, type Piece, type Point } from './pieces';
 
 const FAR = 30;
 
@@ -31,6 +31,22 @@ function bonsai(t: number): Piece[] {
     ...pads,
   ], from(-0.8, -0.04, t), -0.42, 0, 1.36);
 }
+
+// A wheel of a clock: a rim with its teeth, and spokes. The first tooth points along `turn`.
+const wheel = (x: number, y: number, radius: number, teeth: number, turn: number, spokes: number): Piece[] => {
+  const at = (angle: number, r: number): Point => [x + r * Math.cos(turn + angle), y + r * Math.sin(turn + angle)], full = 2 * Math.PI, rim = radius - 0.06;
+  return [
+    ...Array.from({ length: teeth }, (_, i) => rod(...at((i / teeth) * full, rim), ...at(((i + 1) / teeth) * full, rim), 0.12)),
+    ...Array.from({ length: teeth }, (_, i) => bar(...at((i / teeth) * full, radius - 0.03), ...at((i / teeth) * full, radius + 0.08), 0.13, 0.055)),
+    ...Array.from({ length: spokes }, (_, i) => rod(...at((i / spokes + 0.03) * full, 0), ...at((i / spokes + 0.03) * full, rim), 0.08 + radius * 0.08, 0.07)),
+    disc(x, y, 0.07 + radius * 0.09),
+  ];
+};
+// Another that it drives, `teeth` big, in the direction `way`: its teeth fall into the gaps of the first.
+const driven = ([x, y, radius, count, turn]: number[], teeth: number, way: number, spokes: number) => {
+  const size = (radius * teeth) / count, apart = radius + size + 0.045, pitch = (2 * Math.PI) / count, into = (((way - turn) % pitch) / pitch + 1) % 1;
+  return wheel(x + apart * Math.cos(way), y + apart * Math.sin(way), size, teeth, way + Math.PI + (into + 0.5) * ((2 * Math.PI) / teeth), spokes);
+};
 
 const shadows: Record<string, (t: number, pose?: Pose) => Scene> = {
   ...companies,
@@ -52,6 +68,11 @@ const shadows: Record<string, (t: number, pose?: Pose) => Scene> = {
       pieces: [[x + 0.05, FAR, 0.86, 0.95], [x + 0.2, x + 0.27, -FAR, 0.9], [x + 0.62, x + 0.68, 0.95, 1.12], [x + 0.32, x + 1.02, 1.1, 1.62],
         [back + 0.01, back + 0.09, -FAR, 1.0], [x - 0.42, x - 0.35, -FAR, 0.58], [back + 0.01, x - 0.35, 0.52, 0.61], [back - 0.01, back + 0.1, 1.0, 1.44]].map(board),
     };
+  },
+  // The works of a clock, with its back off.
+  'the-internals-of-computer-use': (t) => {
+    const main = [-0.72, 0.98, 1.3, 36, from(-0.5, 0.1, t)];
+    return { lamps: [lamp(lit(COOL, 1.05), [0, 0], 0.008)], pieces: [...wheel(main[0], main[1], main[2], main[3], main[4], 5), ...driven(main, 14, 0.74, 4), ...driven(main, 20, -0.27, 5)] };
   },
   // One plain window.
   'the-future-is-html': (t) => {
