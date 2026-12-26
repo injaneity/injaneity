@@ -1137,7 +1137,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 }
 
 /* The doorway. */
-:root { --screen: 100svh; --intro: 346px; }
+:root { --screen: 100svh; --intro: 346px; --hold: 0px; }
 
 .doorway {
   --size: 100svh;
@@ -1202,9 +1202,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   text-wrap: balance;
 }
 
-/* The door has the first screen to itself, browser bars included. */
+/* The door has the first screen to itself, browser bars included. Its stop is the very top, above the header. */
 .landing-open {
   height: var(--screen);
+  scroll-margin-top: 6rem;
 }
 
 [data-drafting] :is(.landing-open, .landing-part),
@@ -1347,14 +1348,24 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   [data-page-slug='00-landing'] .reader-content h1 { font-size: 52px; }
 }
 
-/* On wide screens the door, the intro, the writing and the experience each hold the page. doorway.ts sets data-stops once home has
-   scrolled itself in. Phones scroll freely: a pull there fights the finger, and jumps when the browser's bars hide. */
+/* The door, the intro, the writing and the experience each hold the page. doorway.ts sets data-stops once home has scrolled itself in. */
 @media (min-width: 768px) {
   [data-stops] body:not([data-drafting]) {
     .article-frame { scroll-snap-type: y mandatory; }
     :is(.landing-open, .landing-part) { scroll-snap-align: start; scroll-snap-stop: always; }
     :is(.reader-content, .reader-footer) { scroll-snap-align: end; scroll-snap-stop: always; }
-    .landing-open { scroll-margin-top: 6rem; }
+  }
+}
+
+/* On phones so does each title, where its shadow is up. Every stop is measured from the top, never from the bottom,
+   which moves when the browser's bars hide and would take the page with it. doorway.ts measures --hold. */
+@media (max-width: 767px) {
+  [data-page-slug='00-landing'] .reader-content { scroll-margin-top: var(--hold); }
+
+  [data-stops]:not(:has(body[data-drafting])) {
+    scroll-snap-type: y mandatory;
+    :is(.landing-open, .reader-content, .landing-part :is(h2, article, h2 ~ a)) { scroll-snap-align: start; scroll-snap-stop: always; }
+    .reader-footer { scroll-snap-align: end; }
   }
 }
 

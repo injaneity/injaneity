@@ -12,7 +12,7 @@ const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16
 const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
 
 test('every colour the CSS uses comes from src/theme.css', async () => {
-  const other = ['font', 'sans', 'reading', 'text', 'small', 'screen', 'size', 'intro', 'door', 'rise', 'slide', 'optical-lift'];
+  const other = ['font', 'sans', 'reading', 'text', 'small', 'screen', 'size', 'intro', 'hold', 'door', 'rise', 'slide', 'optical-lift'];
   for (const file of ['src/index.css', 'src/editor/editor.css']) {
     const css = await read(file);
     assert.deepEqual(css.match(/#[\da-f]{3,8}\b|rgba?\(/gi) ?? [], [], `${file}: hard-coded colour`);
