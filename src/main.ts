@@ -149,10 +149,12 @@ function initReaderAlignment() {
   update();
 }
 
-// Only the home page's doorway moves; on articles it is a plain image.
+// The home page's doorway is live, and so are those of articles whose shadow can move; the rest are plain images.
 function initDoorway() {
   const doorway = $<HTMLElement>('.doorway-open');
   if (doorway) void import('./doorway/doorway').then(({ startDoorway }) => startDoorway(doorway));
+  const shadow = $<HTMLElement>('.doorway-top[data-shadow]');
+  if (shadow) void import('./doorway/doorway').then(({ startShadow }) => startShadow(shadow));
 }
 
 addEventListener('DOMContentLoaded', () => [initCopyButtons, initOwnerControls, initReaderAlignment, initDoorway].forEach((init) => init()));

@@ -1,12 +1,14 @@
 // The doorway on the home page: scrolling slides it right and moves the sun behind the wall;
 // pointing at an article or reading about a company throws its shadow, and the next one rearranges what throws it.
-// Nothing in the light ever stands quite still. Left alone, the page scrolls itself to the intro.
+// Left alone, the page scrolls itself to the intro. Only after that does anything move by itself, and only what a shadow is of: a
+// koala, a tree, a sculpture. The light stays put, and while nothing changes nothing is drawn.
 // The light is live (light.ts). Without WebGPU the picture in the page stays, and still slides.
+import { clamp, ease } from './life';
 import { createLight, type Scene } from './light';
 import { between, daylight, rayOf, sceneOf } from './shadows';
+export { startShadow } from './article';
 
-const clamp = (value: number) => Math.max(0, Math.min(1, value));
-const ease = (t: number) => t * t * (3 - 2 * t);
+const LONG = 120000;
 
 // What scrolls: the article frame on wide screens, the page itself on narrow ones.
 const boxOf = (frame: HTMLElement) => (getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!);
@@ -109,8 +111,8 @@ export function startDoorway(doorway: HTMLElement) {
   let render: Awaited<ReturnType<typeof createLight>> = null;
   let scene = '', day = 1, slide = 0, rise = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
-  let running = false, time = 0, settle = 0, detail = 1, warm = 0, ray = '';
-  let calm = false, clock = 0;
+  let queued = 0, waiting = 0, time = 0, drawn = 0, warm = 0, ray = '';
+  let clock = 0, awake = false, touched = performance.now(), scrolled = false;
 
   // Some phone browsers lay a bar over the end of the page, which then has less to show than its full height.
   // And some change that height as their bars hide, which takes a scroll.
@@ -146,12 +148,18 @@ export function startDoorway(doorway: HTMLElement) {
   // The sun is down just before the writing stops.
   const sunAt = () => clamp(narrow.matches ? scrollY / (heading.getBoundingClientRect().top + scrollY - stopAt()) / 0.95 : passed() / 1.8);
 
+  // What the page highlights is the colour of the light. A change restyles the whole page, so it is made once and not on the way.
+  const highlight = (light: Scene) => { if (render && ray !== (ray = rayOf(light))) root.setProperty('--ray', ray); };
+
   const tick = (now: number) => {
-    // What sways is slow enough for half the frames, unless something else is moving too.
-    if (calm && now - time < 30) { requestAnimationFrame(tick); return; }
-    const dt = Math.min(50, time ? now - time : 16), follow = 1 - Math.exp(-dt / 120);
+    const spent = time ? now - time : 16, dt = Math.min(50, spent), follow = 1 - Math.exp(-dt / 120);
     let moving = false;
+    clearTimeout(waiting);
+    queued = 0;
     time = now;
+    // Everything is measured before anything is changed, so that the page is laid out once a frame.
+    if (scrolled) { scrolled = false; look(); }
+    const at = passed(), low = sunAt(), up = narrow.matches ? riseAt() : 0, box = picture.getBoundingClientRect();
     const toward = (from: number, to: number) => {
       if (to === from) return to;
       moving = true;
@@ -164,10 +172,10 @@ export function startDoorway(doorway: HTMLElement) {
       return to > from ? Math.min(to, from + dt / ms) : Math.max(to, from - dt / ms);
     };
     // Alone on the screen the doorway stays in the middle; it makes way once the intro starts to show.
-    slide = toward(slide, ease(clamp((passed() - 0.2) / 0.7)));
-    sun = toward(sun, sunAt());
+    slide = toward(slide, ease(clamp((at - 0.2) / 0.7)));
+    sun = toward(sun, low);
     doorway.style.setProperty('--slide', slide.toFixed(4));
-    if (narrow.matches) { rise = toward(rise, riseAt()); doorway.style.setProperty('--rise', rise.toFixed(5)); }
+    if (narrow.matches) { rise = toward(rise, up); doorway.style.setProperty('--rise', rise.toFixed(5)); }
     if (render) {
       if (pointed && pointed !== scene) {
         // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
@@ -180,31 +188,29 @@ export function startDoorway(doorway: HTMLElement) {
       shown = step(shown, 1, 1600);
       moved = step(moved, 1, 1100);
       if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown, clock), ease(moved));
-      const light: Scene = { ...daylight(sun, clock), ...behind, day: ease(day) };
-      // What the page highlights is the colour of the light at that moment.
-      if (ray !== (ray = rayOf(light))) root.setProperty('--ray', ray);
-      const box = picture.getBoundingClientRect(), first = warm < 8 && box.width > 0;
-      // A device that keeps falling behind gets fewer pixels, a step at a time, and never a queue of frames.
-      if (first) render.lag = 0;
-      if (render.lag > 50 && detail > 0.6) { detail *= 0.8; render.lag = 0; }
-      // Nothing to draw while the editor hides it, or while it is scrolled away.
-      if (!render.busy() && (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200))) {
-        const size = Math.min(1200, Math.round(picture.offsetWidth * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
-        if (canvas.width !== size) canvas.width = canvas.height = size;
-        render(light, { sides: [clamp(-box.left / box.width), clamp((innerWidth - box.left) / box.width)] });
+      const light: Scene = { ...daylight(sun, clock), ...behind, day: ease(day) }, first = warm < 8 && box.width > 0;
+      if (!pointed && !moving) highlight(daylight(sun));
+      // Nothing to draw while the editor hides it, or while it is scrolled away. Sixty times a second is enough on any screen.
+      let stirring = render.busy();
+      if (!stirring && now - drawn > 11 && (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200))) {
+        render.fit(box.width);
+        // The part in view, and a little more, since it may move before the next one.
+        const part = (start: number, long: number, view: number) => [clamp(-start / long - 0.03), Math.max(0.01, clamp((view - start) / long + 0.03))];
+        stirring = render(light, { sides: part(box.left, box.width, innerWidth), tops: part(box.top, box.height, innerHeight) });
+        drawn = now;
         // Shown once the light has had time to bounce; until then the picture in the page stands in.
         if (first && ++warm === 8) picture.append(canvas);
       }
-      // The picture in the page is of the first moment, so time starts once the canvas has taken its place.
-      if (warm === 8) clock += dt / 1000;
-      // Light bounces once a frame, so let the last few settle.
-      if (moving || first) settle = 16;
-      calm = !moving && !first && settle-- <= 0;
-      moving = box.width > 0;
+      if (first) moving = true;
+      // Things move until nobody has touched the page for LONG, and never on a device that is struggling as it is.
+      const alive = awake && warm === 8 && box.width > 0 && !render.tired() && now - touched < LONG;
+      if (alive) clock += Math.min(250, spent) / 1000;
+      // Thirty frames a second are enough for them, and while they are still it is enough to look now and then.
+      if (!moving && (stirring || alive)) { waiting = window.setTimeout(go, stirring ? 22 : 110); return; }
     }
-    if (moving) requestAnimationFrame(tick); else { running = false; time = 0; }
+    if (moving) go(); else time = 0;
   };
-  const go = () => { calm = false; if (!running) { running = true; requestAnimationFrame(tick); } };
+  const go = () => { clearTimeout(waiting); queued ||= requestAnimationFrame(tick); };
   // The editor hides the doorway while a draft is open, and shows it again.
   new ResizeObserver(go).observe(picture);
 
@@ -212,6 +218,7 @@ export function startDoorway(doorway: HTMLElement) {
     for (const other of entries) other.toggleAttribute('data-lit', other === entry);
     pointed = entry?.dataset.shadow ?? null;
     doorway.dataset.shadow = pointed ?? '';
+    if (pointed) highlight(sceneOf(pointed, 1));
     go();
   };
 
@@ -242,13 +249,12 @@ export function startDoorway(doorway: HTMLElement) {
     const line = tops[0] + (end - tops[0]) * clamp((view.top - part.top) / Math.max(1, part.height - view.height));
     return jobs[tops.filter((top) => top <= line).length - 1] ?? null;
   };
-  const scrolled = () => {
+  const look = () => {
     const next = reading();
     if (next !== read) { read = next; point(next); } else if (!next && pointed && sunAt() < 1) point(null);
-    go();
   };
-  frame.addEventListener('scroll', scrolled, { passive: true });
-  addEventListener('scroll', scrolled, { passive: true });
+  for (const box of [frame, window]) box.addEventListener('scroll', () => { scrolled = true; go(); }, { passive: true });
+  for (const type of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown']) addEventListener(type, () => { if (performance.now() - touched > LONG) go(); touched = performance.now(); }, { passive: true });
   addEventListener('resize', () => { measure(); go(); });
   go();
   // Nothing waits for the light: until it is ready the picture in the page moves on its own.
@@ -268,5 +274,5 @@ export function startDoorway(doorway: HTMLElement) {
     show(asked, 'instant');
     void document.fonts.ready.then(() => { show(asked, 'instant'); history.replaceState(history.state, '', location.pathname + location.search); });
   }
-  arrive(frame, opening, measure, () => holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, ...parts]));
+  arrive(frame, opening, measure, () => { awake = true; go(); holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, ...parts]); });
 }

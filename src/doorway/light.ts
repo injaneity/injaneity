@@ -26,7 +26,7 @@ const MAPS = [
   { face: 1, deep: [16, 17, 18], axes: [2, 1], from: [0, 0], to: [42, 12] }, // right
   { face: 3, deep: [6, 7, 8], axes: [2, 0], from: [0, 9], to: [42, 21] }, // ceiling
 ];
-const NONE = 0xffffffff, MOST = 512;
+const NONE = 0xffffffff, MOST = 256;
 
 function survey() {
   const slots = new Uint32Array(G[0] * G[1] * G[2] * 6).fill(NONE), points: number[] = [], texels: number[] = [];
@@ -112,7 +112,7 @@ fn cover(p: vec2f, i: u32) -> f32 {
 // Whatever stands beside the door, first as a hard outline where its shadow falls on the far wall…
 @compute @workgroup_size(8, 8) fn outline(@builtin(global_invocation_id) id: vec3u) {
   let p = (vec2f(id.xy) + .5) / 256. * 5.6 - vec2f(2.8, 1.8); let w = .011; let sun = id.z == 1u;
-  if (S.day == select(1., 0., sun)) { return; }
+  if (S.day == select(1., 0., sun) || (sun && S.count.y == S.count.x)) { return; }
   var dark = 0.; var hole = 0.;
   for (var i = u32(select(0., S.count.x, sun)); i < u32(select(S.count.x, S.count.y, sun)); i++) {
     let k = cover(p, i) * pieces[i].ink; dark += max(k, 0.); hole -= min(k, 0.);
@@ -126,7 +126,7 @@ fn cover(p: vec2f, i: u32) -> f32 {
 }
 // …then as soft as the lamp is wide.
 @compute @workgroup_size(8, 8) fn soften(@builtin(global_invocation_id) id: vec3u) {
-  if (S.day == select(1., 0., id.z == 1u)) { return; }
+  if (S.day == select(1., 0., id.z == 1u) || (id.z == 1u && S.count.y == S.count.x)) { return; }
   let p = (vec2f(id.xy) + .5) / 256.; var sum = 0.;
   for (var i = 0; i < 48; i++) {
     let a = f32(i) * 2.399963; let r = sqrt((f32(i) + .5) / 48.) * select(S.at[0].w, S.count.z, id.z == 1u) * 5.64 / 5.6;
@@ -153,7 +153,7 @@ fn direct(p: vec3f, n: vec3f) -> vec3f {
     // The lower the sun, the softer its edges, and the redder: blue and green give out first.
     let dusk = dusk(); let w = .007 * s * (1. + 9. * dusk);
     var k = band(q.z, 16.2, 18.2 + 2. * dusk, w) * band(top.x, -7.35, 4., w);
-    if (n.z < -.5) { k *= past(p.xy, 1); }
+    if (n.z < -.5 && S.count.y > S.count.x) { k *= past(p.xy, 1); }
     // The last of it stays on the wall: a sliver on the floor beneath looks like a strip light.
     let rests = 1. - smoothstep(0., .5, dusk) * step(.5, n.y);
     // The sun is let in brighter than the lamps.
@@ -358,20 +358,26 @@ export async function createLight(canvas: HTMLCanvasElement) {
   }
   room.destroy();
 
-  let pending = 0, surface: GPUTexture | undefined;
-  // `sides` is the part of the width that can be seen.
-  const render = (scene: Scene, { bounces = 1, sides = [0, 1] } = {}) => {
+  let pending = 0, done = 0, lag = 0, detail = 1, still = 0, last = new Float32Array(), surface: GPUTexture | undefined;
+  // `sides` is the part of the width that can be seen, and `tops` of the height. Says whether there was anything to draw.
+  const render = (scene: Scene, { bounces = 1, sides = [0, 1], tops = [0, 1] } = {}) => {
     const { sun = [0, 1, 0], tint = [0, 0, 0], shade = [], lamps = [], open: [l, r, b, t, corner] = EVERYTHING, pieces = [], day = lamps.length ? 0 : 1 } = scene, { width, height } = canvas;
     const all = [...pieces, ...shade].slice(0, MOST), before = Math.min(pieces.length, MOST);
     const at = [0, 1].flatMap((i) => (lamps[i] ? [-3.4 + lamps[i].at[0], 1.6 + lamps[i].at[1], 8.7, lamps[i].soft] : [0, 0, 0, 0]));
     const colour = [0, 1].flatMap((i) => (lamps[i] ? [...lamps[i].light.map((v) => v * 3.1 * (1 - day)), 0] : [0, 0, 0, 0]));
     // A wall has a thickness, which narrows what the lamp sees through it.
     const cut = [l, r - 0.011 * (r + 3.4), b, t];
-    device.queue.writeBuffer(uniform, 0, new Float32Array([width, height, corner, day, ...sun, 0, ...tint, 0, ...at, ...colour, ...cut, before, all.length, 0.012, 0]));
-    device.queue.writeBuffer(list, 0, new Float32Array(all.flatMap(([ax, ay, bx, by, from, to, round, ink, blur]) => {
+    const [left, right, top, bottom] = [...sides.map((v) => v * width), ...tops.map((v) => v * height)].map((v, i) => (i % 2 ? Math.ceil(v) : Math.floor(v)));
+    const now = new Float32Array([width, height, corner, day, ...sun, 0, ...tint, 0, ...at, ...colour, ...cut, before, all.length, 0.012, 0, left, right, top, bottom, ...all.flatMap(([ax, ay, bx, by, from, to, round, ink, blur]) => {
       const long = Math.hypot(bx - ax, by - ay), along = long > 1e-5 ? [(bx - ax) / long, (by - ay) / long] : [1, 0];
       return [ax, ay, ...along, long, from, to, round, ink, 0.011 + blur, 1 / Math.hypot(1, long > 1e-5 ? (from - to) / long : 0), 0];
-    })));
+    })]);
+    // Light bounces once a frame. A while after the last change it has settled, and the picture on the canvas is still right.
+    still = now.length === last.length && now.every((v, i) => v === last[i]) ? still + 1 : 0;
+    last = now;
+    if (still > 16) return false;
+    device.queue.writeBuffer(uniform, 0, now, 0, 36);
+    device.queue.writeBuffer(list, 0, now, 40);
     const encoder = device.createCommandEncoder();
     const fill = (view: GPUTextureView) => encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] });
     if (surface?.width !== width) {
@@ -388,15 +394,20 @@ export async function createLight(canvas: HTMLCanvasElement) {
     paint(pass); pass.dispatchWorkgroups(32, 24);
     pass.end();
     const target = fill(context.getCurrentTexture().createView());
-    const left = Math.floor(sides[0] * width), right = Math.ceil(sides[1] * width);
-    target.setScissorRect(left, 0, right - left, height);
+    target.setScissorRect(left, top, right - left, bottom - top);
     picture(target); target.draw(3); target.end();
     device.queue.submit([encoder.finish()]);
     pending++;
     const sent = performance.now();
-    void device.queue.onSubmittedWorkDone().then(() => { pending--; pace.lag += (performance.now() - sent - pace.lag) / 10; });
+    void device.queue.onSubmittedWorkDone().then(() => { pending--; if (++done > 12) lag += (performance.now() - sent - lag) / 10; });
+    return true;
   };
-  // `lag` is how many milliseconds a frame has lately taken to finish.
-  const pace = Object.assign(render, { lost: device.lost, busy: () => pending > 1, lag: 0 });
-  return pace;
+  // Sets the canvas up to be shown at a width. A device that keeps taking long over a frame (the first few always do) gets
+  // fewer pixels, a step at a time, until it is `tired` and had better only draw what it must.
+  const fit = (width: number) => {
+    if (lag > 50 && detail > 0.6) { detail *= 0.8; lag = 0; }
+    const size = Math.min(1200, Math.round(width * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
+    if (canvas.width !== size) canvas.width = canvas.height = size;
+  };
+  return Object.assign(render, { lost: device.lost, busy: () => pending > 1, fit, tired: () => detail < 0.6 });
 }

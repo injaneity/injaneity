@@ -3,7 +3,7 @@
 // `blur` softens its edge. Metres, where the shadow falls on the far wall: x 0 is the middle and about ±1.6 is
 // visible, y 0 is the floor line and the lintel about 2.7. Below 0 falls on the floor.
 export type Piece = [ax: number, ay: number, bx: number, by: number, from: number, to: number, round: number, ink: number, blur: number];
-type Point = [number, number];
+export type Point = [number, number];
 
 export const bar = (ax: number, ay: number, bx: number, by: number, width: number, end = width): Piece => [ax, ay, bx, by, width / 2, end / 2, 0, 1, 0];
 export const rod = (ax: number, ay: number, bx: number, by: number, width: number, end = width): Piece => [ax, ay, bx, by, width / 2, end / 2, 1, 1, 0];

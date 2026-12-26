@@ -31,3 +31,18 @@ test('text stays readable on the page, in the light and on its wash', async () =
     for (const token of ['foreground', 'bright', 'warm', 'cool', 'rose']) assert.ok(contrast(palette[token], wash(ray)) >= 4.5, `${token} on the wash of ${ray}`);
   }
 });
+
+test('the light stands still, and the koala only comes out by day', async () => {
+  const { module: { default: shadows, daylight, sceneOf } } = await runnerImport('src/doorway/shadows.ts', { configFile: false, logLevel: 'error' });
+  const minutes = Array.from({ length: 3000 }, (_, i) => i / 10), day = minutes.map((now) => daylight(0.555, now));
+  for (const { shade, ...light } of day) assert.deepEqual(light, (({ shade: none, ...rest }) => rest)(daylight(0.555)));
+  const out = day.filter(({ shade }) => shade.length).length / day.length;
+  assert.ok(out > 0.05 && out < 0.4, `the koala is out ${Math.round(out * 100)}% of the time`);
+  assert.deepEqual(daylight(0.555).shade, [], 'the still is empty');
+  for (const t of [0.72, 0.8, 1]) for (const now of minutes) assert.equal(daylight(t, now).shade.length, 0, `the koala is in the sunset at ${t}`);
+  for (const name of Object.keys(shadows)) for (const now of [0, 7, 100]) {
+    const { lamps, pieces = [] } = sceneOf(name, 1, now);
+    assert.deepEqual(lamps, sceneOf(name, 1).lamps, `${name}: the lamps moved`);
+    assert.ok(pieces.length <= 256 && pieces.flat().every(Number.isFinite), `${name}: more pieces than are drawn, or a broken one`);
+  }
+});

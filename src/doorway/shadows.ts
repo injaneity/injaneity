@@ -4,57 +4,53 @@
 // Keep it grounded: things that could really be in a room (a window, a chair, a tree), in light a room
 // could really have, with soft edges. The link to the article should land on second thought.
 //
-// `t` runs 0 → 1 as the light settles. `now` is a clock in seconds, for what never quite stands still: keep it slow, and
-// arrange that 0 is a good picture, for that is the still. `lamps` are { at: [dx, dy], light: [r, g, b], soft }, `open` is
+// `t` runs 0 → 1 as the light settles. `now` is a clock in seconds, for things that move by themselves (life.ts): only what
+// the picture is about, never the light, and with 0 a good picture, for that is the still. `lamps` are { at: [dx, dy], light: [r, g, b], soft }, `open` is
 // the opening the light comes through, if it is not simply open, and `pieces` (see pieces.ts) are what stands in it.
-import companies, { koala } from './companies';
+import { chance, clamp, ease, from, wander } from './life';
+import companies, { koala, twitch } from './companies';
 import { EVERYTHING, type Scene } from './light';
 import { COOL, DAY, LATE, lamp, lit, ROSE, WARM } from './lamps';
-import { board, faint, moved, rod, type Piece } from './pieces';
+import { board, disc, faint, leaf, line, moved, rod, type Piece, type Point } from './pieces';
 
 const FAR = 30;
-const ease = (t: number) => t * t * (3 - 2 * t);
-const from = (a: number, b: number, t: number) => a + (b - a) * ease(t);
 
-function tree(t: number) {
-  const cell = 0.062, filled = new Map<number, number[][]>();
-  const limb = (x: number, y: number, angle: number, length: number, width: number, depth: number) => {
-    const x1 = x + Math.sin(angle) * length, y1 = y + Math.cos(angle) * length, steps = Math.ceil(length / cell);
-    for (let i = 0; i <= steps; i++) {
-      const at = i / steps, half = (width * (1 - at * 0.35)) / 2, row = Math.round((y + (y1 - y) * at) / cell), centre = x + (x1 - x) * at;
-      const runs = filled.get(row) ?? filled.set(row, []).get(row)!;
-      runs.push([centre - half, centre + half]);
-    }
-    // Every branch forks in two: a search tree, if you happen to be looking for one.
-    if (depth) for (const side of [-1, 1]) limb(x1, y1, angle * 0.55 + side * (0.5 + (depth % 2) * 0.12) + 0.05, length * (depth === 4 ? 0.42 : 0.74), width * 0.66, depth - 1);
-  };
-  limb(from(-0.75, -0.2, t), -1.2, 0.04, 1.95, 0.17, 4);
-  return [...filled].flatMap(([row, runs]) => {
-    const merged: number[][] = [];
-    for (const run of runs.sort((a, b) => a[0] - b[0])) {
-      const previous = merged.at(-1);
-      if (previous && run[0] <= previous[1]) previous[1] = Math.max(previous[1], run[1]); else merged.push([...run]);
-    }
-    // Nothing past the edges of the door can be seen, so leave it out.
-    return row * cell > 2.9 ? [] : merged.filter(([l, r]) => r > -1.8 && l < 1.8).map(([l, r]) => [l, r, row * cell, (row + 1) * cell]);
+// A bonsai in the wind, and now and then a leaf that comes away. One pad of leaves on top, then two, then four: a tree laid
+// out level by level, if you happen to be looking for one.
+function bonsai(t: number, now: number): Piece[] {
+  const grown = from(0.45, 1, t), lean = 0.19 * wander(now * 0.4, 94);
+  // The higher, the further it is blown, and each part in its own time.
+  const at = (x: number, y: number, k = 0): Point => { const high = Math.max(0, y - 0.55); return [x * grown + high * (lean + 0.1 * wander(now * 1.1 - x * 0.6, 95 + k)), y + 0.05 * high * wander(now * 0.9 - x * 0.6, 97 + k)]; };
+  const limb = (points: Point[], width: number, end: number) => line(points.map(([x, y]) => at(x, y)), width, end);
+  const pads = ([[0.06, 2.06, 0.62], [-0.56, 1.72, 0.66], [0.64, 1.64, 0.62], [-1.06, 1.2, 0.54], [-0.42, 1.3, 0.44], [0.46, 1.2, 0.46], [1.1, 1.1, 0.5]] as const).flatMap(([x, y, wide], k) => {
+    const [cx, cy] = at(x, y, k * 0.03), w = wide * grown, puff = (dx: number, dy: number, r: number, j: number) => disc(cx + dx * w, cy + dy * w + 0.014 * wander(now * 1.7 + j, 98 + k), r * w);
+    return [rod(cx - w * 0.36, cy, cx + w * 0.36, cy - 0.01, w * 0.3), puff(-0.26, 0.09, 0.17, 0), puff(0.02, 0.15, 0.22, 3), puff(0.27, 0.08, 0.16, 5)];
   });
+  const loose = Math.floor(now / 6), gone = now - loose * 6 - 3 * chance(loose, 110), way = chance(loose, 111) < 0.5 ? -1 : 1;
+  const fallen = loose && gone > 0 ? moved(leaf(0, 0, 2.4 * gone + 0.8 * Math.sin(gone * 3.1), 0.13, 0.07), way * (0.5 + gone * 0.6), 1.7 * chance(loose, 112) + 0.9 - gone * 0.42 + 0.09 * Math.sin(gone * 3.7)) : [];
+  return moved([
+    ...limb([[0.2, -0.5], [0.14, 0.12], [-0.02, 0.5], [-0.17, 0.78], [-0.08, 1.06], [0.13, 1.36], [0.06, 1.7], [0.06, 2.0]], 0.34, 0.04),
+    ...limb([[-0.09, 1.04], [-0.42, 1.24]], 0.09, 0.05), ...limb([[-0.42, 1.24], [-0.72, 1.06], [-1.06, 1.16]], 0.055, 0.03), ...limb([[0.1, 1.32], [-0.24, 1.5], [-0.56, 1.68]], 0.08, 0.04),
+    ...limb([[0.0, 1.18], [0.46, 1.14]], 0.08, 0.045), ...limb([[0.46, 1.14], [0.8, 0.98], [1.1, 1.06]], 0.05, 0.03), ...limb([[0.11, 1.44], [0.36, 1.48], [0.64, 1.6]], 0.075, 0.04),
+    ...pads, ...fallen,
+  ], from(-0.8, -0.04, t), -0.42, 0, 1.36);
 }
 
 const shadows: Record<string, (t: number, now: number) => Scene> = {
   ...companies,
   // Two weak lights, bright only where they fall on the same place.
-  'astra-is-a-superhuman-model-in-the-hands-of-neon': (t, now) => {
-    const apart = from(0.17, 0.055, t) + 0.022 * Math.sin(now * 0.45);
+  'astra-is-a-superhuman-model-in-the-hands-of-neon': (t) => {
+    const apart = from(0.17, 0.055, t);
     return { lamps: [lamp(lit(ROSE, 0.62), [-apart, 0.012], 0.016), lamp(lit(COOL, 0.62), [apart, -0.012], 0.016)], open: [-0.72, 0.72, -0.9, 2.05, 0] };
   },
   // A shutter: every slat opens at the same moment.
   'batching-parallelism-computer-use': (t, now) => ({
     lamps: [lamp(lit(WARM, 1.15), [0, 0], 0.014)],
-    pieces: Array.from({ length: 15 }, (_, i) => { const y = -1.6 + i * 0.34; return board([-FAR, FAR, y, y + from(0.33, 0.17 + 0.05 * Math.sin(now * 0.5), t)]); }),
+    pieces: Array.from({ length: 15 }, (_, i) => { const y = -1.6 + i * 0.34; return board([-FAR, FAR, y, y + from(0.33, 0.17 + 0.05 * wander(now * 0.25, 91), t)]); }),
   }),
   // A desk, a chair, a cool light. Nobody is sitting there, though the chair still turns a little.
   'what-exactly-is-computer-use': (t, now) => {
-    const x = from(-0.5, 0, t), back = x - 0.96 + 0.1 * (1 - Math.cos(now * 0.4));
+    const x = from(-0.5, 0, t), back = x - 0.96 + 0.16 * wander(now * 0.25, 92) ** 2;
     return {
       lamps: [lamp(lit(COOL, 0.95), [0, 0], 0.017)],
       pieces: [[x + 0.05, FAR, 0.86, 0.95], [x + 0.2, x + 0.27, -FAR, 0.9], [x + 0.62, x + 0.68, 0.95, 1.12], [x + 0.32, x + 1.02, 1.1, 1.62],
@@ -75,44 +71,47 @@ const shadows: Record<string, (t: number, now: number) => Scene> = {
       pieces: [[l - w, l, b - w, h + w], [r, r + w, b - w, h + w], [l, r, h, h + w], [l, r, b - w, b]].map(board),
     };
   },
-  // A plinth with nothing on it, and a light still looking for what was.
-  'not-all-hackathons': (t, now) => {
+  // A plinth with nothing on it.
+  'not-all-hackathons': (t) => {
     const x = from(0.55, 0.12, t);
-    return { lamps: [lamp(lit(LATE, 1.1), [0.05 * Math.sin(now * 0.35), 0], 0.019)], pieces: [[x - 0.34, x + 0.34, -FAR, 1.02], [x - 0.41, x + 0.41, 1.02, 1.12]].map(board) };
+    return { lamps: [lamp(lit(LATE, 1.1), [0, 0], 0.019)], pieces: [[x - 0.34, x + 0.34, -FAR, 1.02], [x - 0.41, x + 0.41, 1.02, 1.12]].map(board) };
   },
-  // A bare tree outside.
-  eytzinger: (t) => ({ lamps: [lamp(lit(DAY, 1.05), [0, 0], 0.02)], pieces: tree(t).map(board) }),
+  eytzinger: (t, now) => ({ lamps: [lamp(lit(DAY, 1.05), [0, 0], 0.01)], pieces: bonsai(t, now) }),
 };
 
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 
-// How far along the wall the sun's light ends at a height: on the right by day, on the left by evening.
-const edge = (sun: number, y: number, evening: boolean) => (evening ? Math.max(-2.3, -7.35 - sun * (12 - y)) : Math.min(2.3, 4 - sun * (12 - y)));
-// Once in a while a koala leans out of the shadow into the light, has a look around and goes back in.
-function visitor(sun: number, evening: boolean, now: number): Piece[] {
-  const at = now % 19, step = (start: number, long: number) => ease(Math.max(0, Math.min(1, (at - start) / long))), come = step(4.8, 1.5) - step(9.4, 1);
-  if (!come) return [];
-  const side = evening ? 1 : -1, y = [1.5, 1.95, 1.2][Math.floor(now / 19) % 3], x = edge(sun, y, evening) + side * from(-1.1, 0.42, come);
-  const look = 0.13 * Math.sin((at - 6.3) * 1.6) * come, ear = 0.05 * (step(7.4, 0.12) - step(7.55, 0.2) + step(7.9, 0.12) - step(8.05, 0.2));
-  return faint(moved([...moved(koala(ear), 0, 0, look), rod(0, -0.45, 0.05, -1.6, 0.6, 0.9)], x, y - 0.25 * (1 - come), -side * 0.5 * come, 1.05), 0.95, 0.03);
+// How far along the wall the sun's light ends at a height, by day.
+const edge = (sun: number, y: number) => Math.min(2.3, 4 - sun * (12 - y));
+// Once in a while a koala comes out of the shadow into the light and goes back in. It may lean in from the edge and wave, as it does
+// first, or waddle out and wave, or be too shy for more than a look. It is only about by day: `t`, the way down to the writing,
+// sends it back before the light turns.
+function visitor(t: number, sun: number, now: number): Piece[] {
+  const i = Math.floor(now / 27), at = now - i * 27 - (i ? 1 + 17 * chance(i, 12) : 2.5), mood = i ? chance(i, 11) : 0;
+  if (at <= 0 || (i && chance(i, 14) < 0.2)) return [];
+  const [leans, shy] = [mood < 0.4, mood > 0.72], stays = (shy ? 1.4 : 4.4) + 1.4 * chance(i, 13), [enter, leave] = leans ? [1.3, 0.9] : shy ? [1.1, 0.45] : [2, 1.6];
+  const come = Math.min(clamp(at / enter) - clamp((at - enter - stays) / leave), clamp((0.71 - t) / 0.1));
+  if (come <= 0) return [];
+  const size = 0.86, foot = 0.5, walks = !leans && !shy && come < 1, step = come * 5;
+  const hand = shy ? 0 : ease(clamp((at - enter) * 2)) * (1 - ease(clamp((at - enter - stays + 0.6) * 2))), greeting = 1 + 0.3 * Math.sin((at - enter) * 8.5);
+  const lean = leans ? 0.38 * ease(come) : shy ? 0.22 : 0.04 + (walks ? 0.07 * Math.sin(step * Math.PI) : 0), reach = leans ? 0.76 : shy ? -0.12 : 0.62;
+  // The head is what has to clear the shadow's edge, wherever the feet are, and stay inside the door.
+  const high = 1.16 * size, head = Math.max(-0.7, edge(sun, foot + high * Math.cos(lean)) - from(-0.95, reach + 0.12 * chance(i, 15), come)), x = head + high * Math.sin(lean);
+  const body = koala({ tilt: (leans ? -0.6 * lean : -0.1) + 0.08 * Math.sin(at * 1.7 + i), ear: twitch(at, 16), arm: hand * greeting, step: walks ? step : 0 });
+  return faint(moved(body, x, foot, lean, size), 1, 0.014);
 }
 // The sun behind the wall crosses the roof light and goes down: cool and steep until the intro is past, with the shadow's
 // edge still on the wall, then gold, and at the writing low and red, its light sliding off the wall the other way.
-// The edge never rests: it wanders a little, back and forth.
 const PATH = [[0, 0.42], [0.62, 0.285], [1, -0.7]], SKY = [[0, 0.8, 0.93, 1.08], [0.3, 0.6, 0.71, 0.85], [0.62, 0.5, 0.6, 0.73], [0.8, 0.85, 0.62, 0.38], [1, 0.6, 0.2, 0.065]];
 const along = (stops: number[][], t: number) => {
   const next = Math.max(1, stops.findIndex(([at]) => at >= t)), [a, b] = [stops[next - 1], stops[next]];
   return mix(a, b, (t - a[0]) / (b[0] - a[0])).slice(1);
 };
 export function daylight(t: number, now = 0): Scene {
-  const sun = along(PATH, t)[0] + 0.017 * Math.sin(now * 0.4) + 0.006 * Math.sin(now * 0.93);
-  return { sun: [sun, 1, -0.17], tint: along(SKY, t), shade: visitor(sun, t > 0.8, now) };
+  const [sun] = along(PATH, t);
+  return { sun: [sun, 1, -0.17], tint: along(SKY, t), shade: visitor(t, sun, now) };
 }
-// Lamps hang, so they swing a little, and every shadow with them.
-export const sceneOf = (name: string, t: number, now = 0): Scene => {
-  const scene = (shadows[name] ?? daylight)(t, now);
-  return { ...scene, lamps: scene.lamps?.map((lamp, i) => ({ ...lamp, at: [lamp.at[0] + 0.013 * Math.sin(now * 0.4 + i * 0.3), lamp.at[1] + 0.004 * Math.sin(now * 0.57 + i)] })) };
-};
+export const sceneOf = (name: string, t: number, now = 0): Scene => (shadows[name] ?? daylight)(t, now);
 // The colour of a scene's light, as bright as a screen can show it: what the page highlights with. Of two lamps, the first.
 export function rayOf({ lamps = [], tint = [1, 1, 1], day = lamps.length ? 0 : 1 }: Scene) {
   const light = mix(lamps[0]?.light ?? tint, tint, day), most = Math.max(...light);
