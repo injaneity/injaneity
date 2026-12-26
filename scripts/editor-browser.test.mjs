@@ -30,6 +30,9 @@ before(async () => {
 });
 after(async () => { await browser?.close(); if (server) await new Promise(resolve => server.close(resolve)); });
 
+// The last line of the intro is all links, and a click on a link follows it. The rest of the line is for editing.
+const besideLinks = async (line) => line.click({ position: { x: (await line.boundingBox()).width - 4, y: 10 } });
+
 async function setup(t, { source, mobile = false, touch = false, owner = true, pathname = '/', canPublish = true } = {}) {
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: touch, hasTouch: touch });
   t.after(() => context.close());
@@ -89,7 +92,7 @@ test('owners edit the page they read, with no mode switch, and edits publish to 
   assert.deepEqual(withoutControls(await metrics(page)), withoutControls(before));
   assert.equal(await page.locator('.cm-editor').count(), 0);
   await page.screenshot({ path: path.join(tmpdir(), 'portfolio-reader-owner.png') });
-  await page.locator('.reader-content > p').last().click({ position: { x: 2, y: 2 } });
+  await besideLinks(page.locator('.reader-content > p').last());
   await expect(input).toBeVisible();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.insertText(' Live addition.');
@@ -168,7 +171,7 @@ test('rendered media, tables and CRLF source survive paragraph editing and sessi
   expire();
   await page.evaluate(() => dispatchEvent(new Event('focus')));
   await expect(page.locator('.inline-manuscript, .owner-controls, #editor-tools')).toHaveCount(0);
-  await expect(page.locator('.reader-content h1')).toContainText("Hi! I'm Zane Chee.");
+  await expect(page.locator('.reader-content h1')).toHaveText('Zane Chee');
   assert.equal(commits.length, 0);
 });
 
@@ -239,7 +242,7 @@ test('create publishes a new page from its title; failed storage remains recover
 test('without a publishing token, edits stay as local drafts and say so', async t => {
   const { page, input, requests } = await setup(t, { canPublish: false });
   await expect(page.locator('.owner-status')).toHaveText('sign in again to publish');
-  await page.locator('.reader-content > p').last().click({ position: { x: 2, y: 2 } });
+  await besideLinks(page.locator('.reader-content > p').last());
   await page.keyboard.insertText('x');
   await expect(input).toBeVisible();
   await page.keyboard.press('Escape');

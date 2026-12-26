@@ -14,14 +14,14 @@ const some = (a: number, b: number) => a + (b - a) * Math.random();
 export type Pose = { lean?: number; tilt?: number; ears?: number; arm?: number; wave?: number; paw?: number };
 export const koala = ({ lean = 0, tilt = 0, ears = 0, arm = 0, wave = 0, paw = 0 }: Pose = {}): Piece[] => {
   const legs = [-1, 1].map((side) => rod(side * 0.135, 0.13, side * 0.135, 0.4, 0.25, 0.27));
-  // Short, soft arms: three lengths that bend along a curve, not at an elbow.
+  // Short, soft arms: three lengths that bend along a curve, not at an elbow. They turn, but never stretch.
   const arms = [-1, 1].flatMap((side) => {
-    const [up, swing, end] = side < 0 ? [arm, wave, paw] : [0, 0, 0], long = 0.114 + 0.07 * up, points: Point[] = [[side * 0.17, 0.68]];
-    for (const angle of [1.1 * up + 0.3 * swing, 1.35 * up + 0.5 * swing + 0.2 * end, 1.6 * up + 0.5 * swing + 0.6 * end]) {
+    const [up, swing, end] = side < 0 ? [arm, wave, paw] : [0, 0, 0], long = 0.13, points: Point[] = [[side * 0.17, 0.68]];
+    for (const angle of [1.05 * up + 0.3 * swing, 1.18 * up + 0.45 * swing + 0.2 * end, 1.3 * up + 0.45 * swing + 0.55 * end]) {
       const [x, y] = points.at(-1)!;
       points.push([x + side * long * sin(0.42 + angle), y - long * cos(0.42 + angle)]);
     }
-    return line(points, 0.2 + 0.03 * up, 0.21 + 0.07 * up);
+    return line(points, 0.2, 0.23);
   });
   // An ear hangs from where it meets the head.
   const both = [-1, 1].flatMap((side) => moved(moved([
@@ -82,12 +82,12 @@ export type Visit = Act & { pieces: (at: number, edge: (y: number) => number, t:
 export function visit(first: boolean): Visit {
   const lively = some(0.9, 1.15), look = some(0.42, 0.56), shy = !first && Math.random() < 0.3 ? some(0.5, 0.7) : 0;
   const seen = (shy ? 2 * shy : 0) + some(0.7, 1.15), raise = seen + some(0.12, 0.3), { end, wave } = swings(raise + some(0.28, 0.36)), leave = end + some(0.25, 0.5);
-  const [curious, glad, phase] = [some(0.2, 0.36), some(0.06, 0.18), some(0, 6)], reach = some(0.4, 0.48), foot = 0.35;
+  const [curious, glad, phase] = [some(0.2, 0.36), some(0, 0.12), some(0, 6)], reach = some(0.4, 0.48), foot = 0.35;
   const { long, move } = act((at) => ({
     // It looks before it comes, and just before it goes it leans the other way.
     out: at < seen ? (shy && at > shy && at < 2 * shy ? look * 0.35 : look * ease(clamp(at / 0.55))) : at < leave ? 1 : at < leave + 0.12 ? 1.05 : -0.12,
     tilt: (at < seen ? curious : at < leave ? glad : 0.25) + 0.025 * sin(at * 2.1 + phase),
-    arm: at > raise && at < end ? 1 : 0,
+    arm: at > raise && at < end ? 1.12 : 0,
     wave: wave(at),
   }), (at, out) => at > leave + 0.3 && out < 0.01, lively);
   return {

@@ -43,7 +43,7 @@ test('the light goes from cool straight to the sunset', async () => {
 
 test('the koala comes and goes, each time differently, and only by day', async () => {
   const load = (file) => runnerImport(file, { configFile: false, logLevel: 'error' }).then(({ module }) => module);
-  const { default: shadows, daylight, sceneOf } = await load('src/doorway/shadows.ts'), { greeting, visit } = await load('src/doorway/koala.ts');
+  const { default: shadows, daylight, sceneOf } = await load('src/doorway/shadows.ts'), { greeting, koala, visit } = await load('src/doorway/koala.ts');
   const seen = (one, at, t = 0.555, near = 1) => daylight(t, (edge) => one.pieces(at, edge, t, near)).shade;
   const visits = Array.from({ length: 300 }, (_, i) => visit(!i));
   for (const one of visits) {
@@ -64,7 +64,8 @@ test('the koala comes and goes, each time differently, and only by day', async (
     for (let at = 0; at < one.long; at += 1 / 60) { const [a, b] = [seen(one, at), seen(one, at + 1 / 60)]; if (a.length && b.length) assert.ok(a.every((piece, i) => Math.hypot(piece[2] - b[i][2], piece[3] - b[i][3]) < 0.12), `it jumps at ${at}`); }
   }
   assert.ok(new Set(visits.map(({ wait }) => Math.round(wait))).size > 5 && new Set(visits.map(({ long }) => Math.round(long * 2))).size > 4, 'no two are alike');
-  const hello = greeting(true);
+  const hello = greeting(true), sizes = (pieces) => pieces.map(([ax, ay, bx, by, a, b]) => [Math.hypot(bx - ax, by - ay), a, b].map((size) => size.toFixed(6)));
+  for (let at = 0; at < hello.long; at += 0.05) assert.deepEqual(sizes(koala(hello.pose(at))), sizes(koala()), `part of it stretches at ${at}`);
   for (const at of [0, hello.long]) assert.deepEqual(sceneOf('cua-ai', 1, hello.pose(at)), sceneOf('cua-ai', 1), 'a wave starts and ends at rest');
   for (const name of Object.keys(shadows)) assert.ok((sceneOf(name, 1).pieces ?? []).length <= 256, `${name}: more pieces than are drawn`);
 });
