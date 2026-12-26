@@ -3,11 +3,11 @@ created: 2025-09-29
 kind: profile
 title: Zane Chee
 description: Zane Chee is a software engineer at cua, an OpenAI Codex Ambassador, and the maintainer of pi-computer-use. Read his writing and explore his work.
-modified: 2026-12-25
+modified: 2026-12-26
 ---
 
-# Hi! I'm Zane Chee.
+# Zane Chee
 
-I'm building computer use at [**cua (YC25)**](cua.ai), formerly at **JPMorgan** and [**Hypotenuse AI (YC20)**](hypotenuse.ai). In my free time, I am a [**OpenAI Codex Ambassador**](https://developers.openai.com/community/codex-ambassadors/directory?ambassador=zane-chee) and maintain [**pi-computer-use**](https://github.com/injaneity/pi-computer-use).
+OSS computer use & browser use at Cua (YC25). Committed to the idea that good software needs great code and even better design.
 
-You can find me on [GitHub](https://github.com/injaneity), [LinkedIn](https://linkedin.com/in/zanechee), [X](https://x.com/injaneity), & download my resume [here](!/zane.chee.resume.pdf).
+[GitHub](https://github.com/injaneity) · [X](https://x.com/injaneity) · [LinkedIn](https://linkedin.com/in/zanechee) · [Resume](!/zane.chee.resume.pdf)
