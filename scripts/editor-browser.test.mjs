@@ -30,8 +30,8 @@ before(async () => {
 });
 after(async () => { await browser?.close(); if (server) await new Promise(resolve => server.close(resolve)); });
 
-async function setup(t, { source, mobile = false, owner = true, pathname = '/', canPublish = true } = {}) {
-  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 } });
+async function setup(t, { source, mobile = false, touch = false, owner = true, pathname = '/', canPublish = true } = {}) {
+  const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: touch, hasTouch: touch });
   t.after(() => context.close());
   let authenticated = owner;
   // A fake repository behind /api/content/* so publishing can be checked without GitHub.
@@ -334,6 +334,38 @@ test('the door, the intro, the writing and the experience each hold the page', a
     await expect.poll(screens).toBe(stop);
     await page.waitForTimeout(700);
     assert.equal(await screens(), stop);
+  }
+});
+
+test('on phones a flick never coasts past a stop, nor does the page move when the bars hide', async t => {
+  const { page } = await setup(t, { owner: false, mobile: true, touch: true });
+  const client = await page.context().newCDPSession(page), finger = (type, y) => client.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 195, y }] : [] });
+  await page.evaluate(() => addEventListener('touchend', () => { window.lifted = scrollY; }, { capture: true, passive: true }));
+  const rest = async () => {
+    for (let last = -1, at; (at = await page.evaluate(() => scrollY)) !== last; last = at) await page.waitForTimeout(250);
+    return page.evaluate(() => scrollY);
+  };
+  const flick = async by => {
+    const start = by < 0 ? 700 : 400;
+    await finger('touchStart', start);
+    for (let i = 1; i <= 6; i++) { await finger('touchMove', start + by * i / 6); await page.waitForTimeout(16); }
+    await finger('touchEnd');
+    return { lifted: await page.evaluate(() => window.lifted), at: await rest() };
+  };
+  // Touched before the page has scrolled itself in, the first flick is held too.
+  const { at: intro } = await flick(-300);
+  const stops = await page.evaluate(() => {
+    const top = one => Math.max(0, Math.round(one.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(one).scrollMarginTop)));
+    return [...document.querySelectorAll('.landing-open, .reader-content, .landing-part :is(h2, article, h2 ~ a)')].map(top);
+  });
+  assert.ok(Math.abs(intro - stops[1]) <= 1, `${intro} is not the intro, ${stops[1]}`);
+  for (const by of [-150, -300, -150, -300, 150, 300]) {
+    const { lifted, at } = await flick(by), low = Math.min(lifted, at), high = Math.max(lifted, at);
+    assert.ok(stops.some(stop => Math.abs(stop - at) <= 1), `${at} is not a stop`);
+    assert.deepEqual(stops.filter(stop => stop > low + 2 && stop < high - 2), [], 'no stop between letting go and coming to rest');
+    const height = by < 0 ? 760 : 844;
+    await page.setViewportSize({ width: 390, height });
+    assert.equal(await rest(), at);
   }
 });
 

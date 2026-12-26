@@ -56,7 +56,7 @@ function arrive(frame: HTMLElement, opening: HTMLElement, set: () => void, done:
     // The height of the screen may only be known once the browser's bars are in place.
     if (spent <= 0) set();
     else {
-      const to = (introAt(frame, opening) + rest) * ease(clamp(spent / 2400));
+      const to = Math.round(introAt(frame, opening) + rest) * ease(clamp(spent / 2400));
       box.scrollTop = box === frame ? to : Math.floor(to);
       at = box.scrollTop;
       if (box !== frame) carry(to - at);
@@ -66,30 +66,42 @@ function arrive(frame: HTMLElement, opening: HTMLElement, set: () => void, done:
   requestAnimationFrame(step);
 }
 
-// The door, the intro, the writing and the experience each hold the page (scroll-snap in index.css, once data-stops is set).
-// Snapping would fight the scroll in arrive(), so it starts after that.
+// The door, the intro, the writing and the experience each hold the page, and on phones so does each title
+// (scroll-snap in index.css, once data-stops is set). Snapping would fight the scroll in arrive(), so it starts after that.
 function holdStops(frame: HTMLElement, sections: HTMLElement[]) {
-  const wide = () => getComputedStyle(frame).overflowY === 'auto';
-  const stops = () => sections.map((section) => Math.round(section.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop));
-  const glide = (top: number) => frame.scrollTo({ top, behavior: 'smooth' });
-  let idle = 0;
+  const wide = () => getComputedStyle(frame).overflowY === 'auto', drafting = () => document.body.hasAttribute('data-drafting');
+  const titles = [...sections.slice(0, 2), ...sections.slice(2).flatMap((part) => [...part.querySelectorAll<HTMLElement>('h2, article, h2 ~ a')])];
+  const stops = () => {
+    const box = boxOf(frame), from = box.scrollTop - (box === frame ? frame.getBoundingClientRect().top : 0), end = box.scrollHeight - box.clientHeight;
+    const topOf = (stop: HTMLElement) => stop.getBoundingClientRect().top + from - parseFloat(getComputedStyle(stop).scrollMarginTop);
+    return (wide() ? sections : titles).map((stop) => Math.round(Math.max(0, Math.min(end, topOf(stop)))));
+  };
+  const glide = (top: number) => boxOf(frame).scrollTo({ top, behavior: 'smooth' });
+  const listening = new AbortController(), listen = { passive: true, signal: listening.signal };
+  let idle = 0, held: number | null = null;
+  const hold = () => { listening.abort(); clearTimeout(idle); document.documentElement.dataset.stops = ''; };
+  // Turning snapping on between two stops jumps, so once the page rests go to the nearer one first.
+  const settle = () => {
+    const at = boxOf(frame).scrollTop, all = stops(), near = all.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+    if (at >= all.at(-1)! || Math.abs(near - at) <= 2 || drafting()) { hold(); return; }
+    glide(near);
+    rest();
+  };
   const rest = () => {
     clearTimeout(idle);
-    idle = window.setTimeout(() => {
-      // Turning snapping on between two stops would jump, so go to the nearer one first.
-      const near = stops().reduce((a, b) => (Math.abs(b - frame.scrollTop) < Math.abs(a - frame.scrollTop) ? b : a));
-      if (wide() && frame.scrollTop < stops().at(-1)! && Math.abs(near - frame.scrollTop) > 2 && !document.body.hasAttribute('data-drafting')) { glide(near); rest(); return; }
-      for (const box of [frame, window]) box.removeEventListener('scroll', rest);
-      document.documentElement.dataset.stops = '';
-    }, 160);
+    if (held === null) idle = window.setTimeout(settle, 160);
+    // While a finger moves the page nothing jumps, and letting go is held already.
+    else if (Math.abs(boxOf(frame).scrollTop - held) > 4) hold();
   };
-  for (const box of [frame, window]) box.addEventListener('scroll', rest, { passive: true });
-  rest();
+  for (const box of [frame, window]) box.addEventListener('scroll', rest, listen);
+  for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) addEventListener(type, (event) => { held = event.touches.length ? boxOf(frame).scrollTop : null; rest(); }, listen);
+  // Touched before the opening has begun, the door is where it is: the very first swipe is held too.
+  if (boxOf(frame).scrollTop < 1) hold(); else rest();
   // One notch of a mouse wheel is too short to leave a stop and would spring back, so a notch goes to the next one.
   let until = 0;
   frame.addEventListener('wheel', (event) => {
     const { wheelDeltaY = 0 } = event as WheelEvent & { wheelDeltaY?: number };
-    if (Math.abs(wheelDeltaY) < 120 || wheelDeltaY === -3 * event.deltaY || event.ctrlKey || !wide() || document.body.hasAttribute('data-drafting')) return;
+    if (Math.abs(wheelDeltaY) < 120 || wheelDeltaY === -3 * event.deltaY || event.ctrlKey || !wide() || drafting()) return;
     const down = event.deltaY > 0, at = frame.scrollTop, all = stops();
     const next = down ? all.find((top) => top > at + 4) : all.filter((top) => top < at - 4).at(-1);
     // Inside a part longer than the screen the wheel scrolls as usual, until its end.
@@ -134,12 +146,19 @@ export function startDoorway(doorway: HTMLElement) {
   measure();
   void document.fonts.ready.then(() => { seen = 0; measure(); go(); });
   returnTo(frame);
+  // Where the intro stops on phones, which its stop is measured from (--hold).
+  const article = opening.nextElementSibling as HTMLElement;
+  const holdIntro = new ResizeObserver(() => {
+    const margin = article.getBoundingClientRect().top + scrollY - Math.round(introAt(frame, opening));
+    article.style.setProperty('--hold', `${margin}px`);
+  });
+  for (const box of [opening, article]) holdIntro.observe(box);
 
   // Screens scrolled. The article frame scrolls on wide screens, the page itself on narrow ones.
   const passed = () => (frame.scrollTop || scrollY) / (opening.offsetHeight || innerHeight);
   // On phones the door stays above the list, and the title that has come up to it is the one pointed at.
   const narrow = matchMedia('(max-width: 767px)'), heading = document.querySelector<HTMLElement>('.landing-writing h2')!;
-  const parts = [...document.querySelectorAll<HTMLElement>('.landing-part')], experience = parts.at(-1)!;
+  const parts = [...document.querySelectorAll<HTMLElement>('.landing-part')], experience = parts.at(-1)!, titles = parts.map((part) => part.querySelector('h2')!);
   const entries = [...document.querySelectorAll<HTMLElement>('.landing-writing > a, .landing-experience > article')], jobs = entries.filter((entry) => experience.contains(entry));
   // How far down the screen the writing and its titles stop, just below the door.
   const stopAt = () => parseFloat(getComputedStyle(heading).scrollMarginTop);
@@ -248,7 +267,9 @@ export function startDoorway(doorway: HTMLElement) {
   const reading = () => {
     if (narrow.matches) {
       const line = stopAt() + opening.offsetHeight * 0.047;
-      return entries.filter((entry) => entry.getBoundingClientRect().top < line).at(-1) ?? null;
+      const risen = (all: HTMLElement[]) => all.filter((one) => one.getBoundingClientRect().top < line).at(-1);
+      // The experience opens on its first company, as it does on wide screens.
+      return risen(jobs) ?? (risen(titles) === titles[1] ? jobs[0] : risen(entries)) ?? null;
     }
     const part = experience.getBoundingClientRect(), view = frame.getBoundingClientRect();
     if (part.top > view.top + view.height * 0.45) return null;
