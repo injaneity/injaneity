@@ -1188,13 +1188,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-footer,
 .reader-content .article-byline,
 .reader-content .writing-date,
-.landing-writing small {
+.landing-part small,
+.landing-part .owner-source,
+.landing-more {
   font: var(--small)/1.6 var(--font);
   letter-spacing: 0;
 }
 
 .reader-content h1,
-.landing-writing h2 {
+.landing-part h2 {
   font: 500 40px/1.15 var(--sans);
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -1205,32 +1207,64 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   height: var(--screen);
 }
 
-[data-drafting] :is(.landing-open, .landing-writing),
+[data-drafting] :is(.landing-open, .landing-part),
 [data-drafting] .doorway-open { display: none; }
 
-.landing-writing {
+.landing-part {
   padding: 3rem 1rem 4rem;
 }
 
-.landing-writing h2 {
+.landing-part h2 {
   margin: 0 0 1.5rem;
   color: var(--bright);
 }
 
-.landing-writing a {
+.landing-part .owner-source { margin-left: 0.75rem; color: var(--muted); text-decoration: none; }
+
+.landing-writing > a,
+.landing-experience h3 {
   display: block;
   width: fit-content;
-  padding: 0.75rem 0;
+  margin: 0;
   color: var(--foreground);
-  font: 21px/1.3 var(--sans);
+  font: 400 21px/1.3 var(--sans);
   text-decoration: none;
 }
 
-.landing-writing a:is(:hover, :focus-visible, [data-lit]) { color: var(--ray); }
+.landing-writing > a { padding: 0.75rem 0; }
+.landing-experience article { padding: 1.1rem 0; }
+.landing-experience h3 a { color: inherit; text-decoration: none; }
 
-.landing-writing small {
+/* Lit is the one whose shadow is up. */
+.landing-writing > a:is(:hover, :focus-visible, [data-lit]),
+.landing-experience :is([data-lit] h3, h3 a:is(:hover, :focus-visible)) { color: var(--ray); }
+
+.landing-part small {
   display: block;
   margin-top: 0.35rem;
+  color: var(--muted);
+}
+
+.landing-part small span { white-space: nowrap; }
+
+.landing-experience p {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font: 15px/1.55 var(--sans);
+  transition: color 0.5s;
+}
+
+.landing-experience [data-lit] p { color: var(--foreground); }
+.landing-experience strong { font-weight: 500; }
+.landing-experience em { font-style: normal; }
+.landing-part p a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.landing-part p a:hover { color: var(--ray); }
+
+.landing-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 1.5rem 0 0;
   color: var(--muted);
 }
 
@@ -1258,8 +1292,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   [data-page-slug='00-landing'] .reader-header { position: relative; z-index: 2; }
 
   /* Room for the last title to reach the door, even with the browser's bars hidden. */
-  .landing-writing { padding-bottom: calc(100lvh - var(--screen) * 0.032 - var(--door) * 0.63 - 7rem); }
-  .landing-writing :is(h2, a) { scroll-margin-top: calc(var(--screen) * 0.032 + var(--door) * 0.63); }
+  .landing-experience { padding-bottom: calc(100lvh - var(--screen) * 0.032 - var(--door) * 0.63 - 16rem); }
+  .landing-part :is(h2, article, h2 ~ a) { scroll-margin-top: calc(var(--screen) * 0.032 + var(--door) * 0.63); }
   /* The scroll to the intro stops before its title goes behind the door. */
   [data-page-slug='00-landing'] .reader-content h1 { scroll-margin-top: calc(var(--door) * 0.63); }
 }
@@ -1288,7 +1322,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   }
 
   [data-page-slug='00-landing']:not([data-drafting]) .reader-content,
-  .landing-writing {
+  .landing-part {
     box-sizing: border-box;
     width: 42vw;
     max-width: 560px;
@@ -1301,21 +1335,23 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   }
 
   /* In the middle like the intro, using only the room there is, so that a list that fits does not scroll. */
-  .landing-writing { flex: 0 0 auto; padding: 3rem 0; }
-  .landing-writing::before { content: ''; flex: 5; }
-  .landing-writing::after { content: ''; flex: 6; }
+  .landing-part { flex: 0 0 auto; padding: 3rem 0; }
+  /* Enough of a scroll for each company to have its turn. */
+  .landing-experience { padding-bottom: 38svh; }
+  .landing-part::before { content: ''; flex: 5; }
+  .landing-part::after { content: ''; flex: 6; }
 }
 
 @media (min-width: 1100px) {
   [data-page-slug='00-landing'] .reader-content h1 { font-size: 52px; }
 }
 
-/* On wide screens the door, the intro and the writing each hold the page. doorway.ts sets data-stops once home has
+/* On wide screens the door, the intro, the writing and the experience each hold the page. doorway.ts sets data-stops once home has
    scrolled itself in. Phones scroll freely: a pull there fights the finger, and jumps when the browser's bars hide. */
 @media (min-width: 768px) {
   [data-stops] body:not([data-drafting]) {
     .article-frame { scroll-snap-type: y mandatory; }
-    :is(.landing-open, .landing-writing) { scroll-snap-align: start; scroll-snap-stop: always; }
+    :is(.landing-open, .landing-part) { scroll-snap-align: start; scroll-snap-stop: always; }
     :is(.reader-content, .reader-footer) { scroll-snap-align: end; scroll-snap-stop: always; }
     .landing-open { scroll-margin-top: 6rem; }
   }

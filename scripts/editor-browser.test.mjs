@@ -284,7 +284,7 @@ test('home scrolls itself to the intro, unless the reader scrolls first', async 
 
 test('only resting on a title changes the shadow, and scrolling gives the light back to the sun', async t => {
   const { page } = await setup(t, { owner: false });
-  const doorway = page.locator('.doorway-open'), titles = page.locator('.landing-writing a');
+  const doorway = page.locator('.doorway-open'), titles = page.locator('.landing-writing > a');
   const writing = () => page.evaluate(() => document.querySelector('.landing-writing').scrollIntoView());
   await page.keyboard.press('Shift');
   await writing();
@@ -323,16 +323,56 @@ test('the doorway stays centred until the intro shows', async t => {
   assert.ok(intro && off > 200);
 });
 
-test('the door, the intro and the writing each hold the page', async t => {
+test('the door, the intro, the writing and the experience each hold the page', async t => {
   const { page } = await setup(t, { owner: false });
   await expect(page.locator('html')).toHaveAttribute('data-stops', '', { timeout: 8000 });
   await page.evaluate(() => { document.querySelector('.article-frame').scrollTop = 0; });
   const screens = () => page.evaluate(() => { const frame = document.querySelector('.article-frame'); return frame.scrollTop / frame.clientHeight; });
   await page.mouse.move(1000, 450);
-  for (const [notch, stop] of [[120, 1], [120, 2], [-120, 1], [-120, 0]]) {
+  for (const [notch, stop] of [[120, 1], [120, 2], [120, 3], [-120, 2], [-120, 1], [-120, 0]]) {
     await page.mouse.wheel(0, notch);
     await expect.poll(screens).toBe(stop);
     await page.waitForTimeout(700);
     assert.equal(await screens(), stop);
   }
+});
+
+test('scrolling through the experience gives every company its turn, and the footer leads to each part', async t => {
+  const { page } = await setup(t, { owner: false });
+  await page.keyboard.press('Shift');
+  const footer = page.locator('.reader-footer a'), lit = page.locator('[data-lit]');
+  await footer.nth(2).click();
+  await expect(page.locator('#experience h2')).toBeInViewport();
+  const companies = page.locator('.landing-experience article'), names = await companies.evaluateAll((all) => all.map((one) => one.dataset.shadow));
+  assert.ok(names.length && names.every(Boolean), 'every company has a shadow');
+  await expect(lit).toHaveAttribute('data-shadow', names[0]);
+  await page.waitForTimeout(700);
+  const seen = await page.evaluate(async () => {
+    const frame = document.querySelector('.article-frame'), seen = [];
+    delete document.documentElement.dataset.stops;
+    for (let last = -1; frame.scrollTop !== last;) {
+      last = frame.scrollTop;
+      seen.push(document.querySelector('.doorway-open').dataset.shadow);
+      frame.scrollTop += 90;
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }
+    return [...new Set(seen)];
+  });
+  assert.deepEqual(seen, names);
+  await footer.nth(1).click();
+  await expect(page.locator('.doorway-open')).toHaveAttribute('data-shadow', '');
+  await expect(page.locator('#writing h2')).toBeInViewport();
+  await footer.nth(0).click();
+  await expect(page.locator('.reader-content h1')).toBeInViewport();
+  assert.equal(new URL(page.url()).pathname, '/');
+});
+
+test('a link to a part of home opens there, and a refresh starts at the door again', async t => {
+  const { page } = await setup(t, { owner: false });
+  await page.goto(origin + '/writing/');
+  await page.locator('.reader-footer a').nth(2).click();
+  await expect(page.locator('#experience h2')).toBeInViewport();
+  await expect(page).toHaveURL(origin + '/');
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.article-frame').scrollTop)).toBe(0);
 });

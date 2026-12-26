@@ -1,8 +1,9 @@
 // The doorway on the home page: scrolling slides it right and moves the sun behind the wall;
-// pointing at an article throws that article's shadow, and pointing at another rearranges what throws it. Left alone, the page scrolls itself to the intro.
+// pointing at an article or reading about a company throws its shadow, and the next one rearranges what throws it.
+// Nothing in the light ever stands quite still. Left alone, the page scrolls itself to the intro.
 // The light is live (light.ts). Without WebGPU the picture in the page stays, and still slides.
 import { createLight, type Scene } from './light';
-import shadows, { between, daylight, rayOf, sceneOf } from './shadows';
+import { between, daylight, rayOf, sceneOf } from './shadows';
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -65,7 +66,7 @@ function arrive(frame: HTMLElement, opening: HTMLElement, set: () => void, done:
   requestAnimationFrame(step);
 }
 
-// The door, the intro and the writing each hold the page (scroll-snap in index.css, once data-stops is set).
+// The door, the intro, the writing and the experience each hold the page (scroll-snap in index.css, once data-stops is set).
 // Snapping would fight the scroll in arrive(), so it starts after that.
 function holdStops(frame: HTMLElement, sections: HTMLElement[]) {
   const wide = () => getComputedStyle(frame).overflowY === 'auto';
@@ -91,8 +92,9 @@ function holdStops(frame: HTMLElement, sections: HTMLElement[]) {
     if (Math.abs(wheelDeltaY) < 120 || wheelDeltaY === -3 * event.deltaY || event.ctrlKey || !wide() || document.body.hasAttribute('data-drafting')) return;
     const down = event.deltaY > 0, at = frame.scrollTop, all = stops();
     const next = down ? all.find((top) => top > at + 4) : all.filter((top) => top < at - 4).at(-1);
-    // Inside a long list the wheel scrolls as usual.
-    if (next === undefined || at > all.at(-1)! + 4) return;
+    // Inside a part longer than the screen the wheel scrolls as usual, until its end.
+    const inside = sections[all.filter((top) => top <= at + 4).length - 1]?.getBoundingClientRect(), view = frame.getBoundingClientRect();
+    if (next === undefined || (inside && (down ? inside.bottom > view.bottom + 8 : inside.top < view.top - 8))) return;
     event.preventDefault();
     if (event.timeStamp < until) return;
     until = event.timeStamp + 600;
@@ -108,6 +110,7 @@ export function startDoorway(doorway: HTMLElement) {
   let scene = '', day = 1, slide = 0, rise = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
   let running = false, time = 0, settle = 0, detail = 1, warm = 0, ray = '';
+  let calm = false, clock = 0;
 
   // Some phone browsers lay a bar over the end of the page, which then has less to show than its full height.
   // And some change that height as their bars hide, which takes a scroll.
@@ -134,7 +137,8 @@ export function startDoorway(doorway: HTMLElement) {
   const passed = () => (frame.scrollTop || scrollY) / (opening.offsetHeight || innerHeight);
   // On phones the door stays above the list, and the title that has come up to it is the one pointed at.
   const narrow = matchMedia('(max-width: 767px)'), heading = document.querySelector<HTMLElement>('.landing-writing h2')!;
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('.landing-writing a')], slugOf = (link: HTMLAnchorElement) => link.pathname.replaceAll('/', '');
+  const parts = [...document.querySelectorAll<HTMLElement>('.landing-part')], experience = parts.at(-1)!;
+  const entries = [...document.querySelectorAll<HTMLElement>('.landing-writing > a, .landing-experience > article')], jobs = entries.filter((entry) => experience.contains(entry));
   // How far down the screen the writing and its titles stop, just below the door.
   const stopAt = () => parseFloat(getComputedStyle(heading).scrollMarginTop);
   // How much of the way to the intro the page has come, by the height the screen had at first.
@@ -143,6 +147,8 @@ export function startDoorway(doorway: HTMLElement) {
   const sunAt = () => clamp(narrow.matches ? scrollY / (heading.getBoundingClientRect().top + scrollY - stopAt()) / 0.95 : passed() / 1.8);
 
   const tick = (now: number) => {
+    // What sways is slow enough for half the frames, unless something else is moving too.
+    if (calm && now - time < 30) { requestAnimationFrame(tick); return; }
     const dt = Math.min(50, time ? now - time : 16), follow = 1 - Math.exp(-dt / 120);
     let moving = false;
     time = now;
@@ -173,8 +179,8 @@ export function startDoorway(doorway: HTMLElement) {
       day = step(day, pointed ? 0 : 1, 700);
       shown = step(shown, 1, 1600);
       moved = step(moved, 1, 1100);
-      if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown), ease(moved));
-      const light: Scene = { ...daylight(sun), ...behind, day: ease(day) };
+      if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown, clock), ease(moved));
+      const light: Scene = { ...daylight(sun, clock), ...behind, day: ease(day) };
       // What the page highlights is the colour of the light at that moment.
       if (ray !== (ray = rayOf(light))) root.setProperty('--ray', ray);
       const box = picture.getBoundingClientRect(), first = warm < 8 && box.width > 0;
@@ -189,36 +195,56 @@ export function startDoorway(doorway: HTMLElement) {
         // Shown once the light has had time to bounce; until then the picture in the page stands in.
         if (first && ++warm === 8) picture.append(canvas);
       }
+      // The picture in the page is of the first moment, so time starts once the canvas has taken its place.
+      if (warm === 8) clock += dt / 1000;
       // Light bounces once a frame, so let the last few settle.
-      if (moving || first) { settle = 16; moving = true; } else if (settle-- > 0) moving = true;
+      if (moving || first) settle = 16;
+      calm = !moving && !first && settle-- <= 0;
+      moving = box.width > 0;
     }
     if (moving) requestAnimationFrame(tick); else { running = false; time = 0; }
   };
-  const go = () => { if (!running) { running = true; requestAnimationFrame(tick); } };
+  const go = () => { calm = false; if (!running) { running = true; requestAnimationFrame(tick); } };
+  // The editor hides the doorway while a draft is open, and shows it again.
+  new ResizeObserver(go).observe(picture);
 
-  const point = (slug: string | null) => { pointed = slug; doorway.dataset.shadow = slug ?? ''; go(); };
+  const point = (entry: HTMLElement | null) => {
+    for (const other of entries) other.toggleAttribute('data-lit', other === entry);
+    pointed = entry?.dataset.shadow ?? null;
+    doorway.dataset.shadow = pointed ?? '';
+    go();
+  };
 
-  for (const link of links) {
-    const slug = slugOf(link);
-    if (!(slug in shadows)) continue;
+  for (const entry of entries) {
+    if (!entry.dataset.shadow) continue;
     // Resting on a title counts; crossing one on the way elsewhere does not, nor does one scrolling under a still mouse.
     let resting = 0;
     const leave = () => { clearTimeout(resting); resting = 0; };
-    link.addEventListener('pointermove', (event) => {
-      if (event.pointerType === 'mouse' && (event.movementX || event.movementY)) resting ||= window.setTimeout(() => point(slug), 90);
+    entry.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' && (event.movementX || event.movementY)) resting ||= window.setTimeout(() => point(entry), 90);
     });
-    link.addEventListener('pointerleave', leave);
+    entry.addEventListener('pointerleave', leave);
     frame.addEventListener('scroll', leave, { passive: true });
-    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) point(slug); });
+    entry.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) point(entry); });
   }
   // Where the page is scrolled to decides the sun, the same every time: on the way to or from the writing, no shadow stays.
-  const scrolled = () => {
+  // It also decides which company is being read about, and on phones, where nothing hovers, which article.
+  let read: HTMLElement | null = null;
+  const reading = () => {
     if (narrow.matches) {
-      const line = stopAt() + opening.offsetHeight * 0.047, lit = links.filter((link) => link.getBoundingClientRect().top < line).at(-1);
-      for (const link of links) link.toggleAttribute('data-lit', link === lit);
-      const slug = lit && slugOf(lit) in shadows ? slugOf(lit) : null;
-      if (slug !== pointed) { point(slug); return; }
-    } else if (pointed && sunAt() < 1) { point(null); return; }
+      const line = stopAt() + opening.offsetHeight * 0.047;
+      return entries.filter((entry) => entry.getBoundingClientRect().top < line).at(-1) ?? null;
+    }
+    const part = experience.getBoundingClientRect(), view = frame.getBoundingClientRect();
+    if (part.top > view.top + view.height * 0.45) return null;
+    // As the part goes by, so does the list, from its first line to its last: each gets a turn as long as it is tall.
+    const tops = jobs.map((job) => job.getBoundingClientRect().top), end = jobs.at(-1)?.getBoundingClientRect().bottom ?? 0;
+    const line = tops[0] + (end - tops[0]) * clamp((view.top - part.top) / Math.max(1, part.height - view.height));
+    return jobs[tops.filter((top) => top <= line).length - 1] ?? null;
+  };
+  const scrolled = () => {
+    const next = reading();
+    if (next !== read) { read = next; point(next); } else if (!next && pointed && sunAt() < 1) point(null);
     go();
   };
   frame.addEventListener('scroll', scrolled, { passive: true });
@@ -227,5 +253,20 @@ export function startDoorway(doorway: HTMLElement) {
   go();
   // Nothing waits for the light: until it is ready the picture in the page moves on its own.
   createLight(canvas).then((light) => { render = light; light?.lost.then(() => { render = null; canvas.remove(); }); go(); }, () => {});
-  arrive(frame, opening, measure, () => holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, document.querySelector<HTMLElement>('.landing-writing')!]));
+  // The links to the parts of this page slide there. Arriving from another page they are simply where it opens, and the
+  // address goes back to being home's, so that a refresh starts at the door.
+  const show = (part: HTMLElement, behavior: ScrollBehavior) => (narrow.matches ? part.querySelector('h2')! : part).scrollIntoView({ behavior });
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>('.reader-footer a');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || document.body.hasAttribute('data-drafting')) return;
+    const part = parts.find(({ id }) => link.hash === `#${id}`);
+    event.preventDefault();
+    if (part) show(part, 'smooth'); else boxOf(frame).scrollTo({ top: introAt(frame, opening), behavior: 'smooth' });
+  });
+  const asked = parts.find(({ id }) => location.hash === `#${id}`);
+  if (asked) {
+    show(asked, 'instant');
+    void document.fonts.ready.then(() => { show(asked, 'instant'); history.replaceState(history.state, '', location.pathname + location.search); });
+  }
+  arrive(frame, opening, measure, () => holdStops(frame, [opening, opening.nextElementSibling as HTMLElement, ...parts]));
 }

@@ -40,7 +40,7 @@ function initOwnerControls() {
   const query = new URLSearchParams(location.search);
   let requested = { create: query.get('create') === '1', draft: query.get('draft') || undefined };
   const render = () => {
-    document.querySelectorAll('.owner-controls').forEach(node => node.remove());
+    document.querySelectorAll('.owner-controls, .owner-source').forEach(node => node.remove());
     if (!owner) return;
     const article = document.querySelector('[data-reader-content]')!;
     if (!article.querySelector('.article-byline')) {
@@ -59,6 +59,12 @@ function initOwnerControls() {
       if (metadata.textContent || controls.childNodes.length) controls.append(' · ');
       controls.append(link);
       metadata.append(controls);
+    }
+    // The parts of the home page that are written on pages of their own.
+    for (const part of document.querySelectorAll<HTMLElement>('[data-source]')) {
+      const edit = document.createElement('a');
+      edit.className = 'owner-source'; edit.textContent = 'open to edit'; edit.href = part.dataset.source!;
+      part.querySelector('h2')!.append(edit);
     }
     initCopyButtons();
   };
