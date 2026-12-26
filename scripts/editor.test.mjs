@@ -83,11 +83,11 @@ test('editor keeps accessible controls without repeated captions or starter copy
 });
 
 test('editable blocks use exactly the published renderer with lossless source offsets', async () => {
-  const source = '# Title\r\n\r\nA **bold** [link](/writing/).\r\n\r\n- one\r\n- two\r\n\r\n```js\r\nconst x = 1;\r\n```\r\n\r\n![paper](/logo.svg)\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |';
+  const source = '# Title\r\n\r\nA **bold** [link](/writing/).\r\n\r\n- one\r\n- two\r\n\r\n```js\r\nconst x = 1;\r\n```\r\n\r\n![paper](/icon.svg)\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |';
   const metadata = { created: '2026-09-28' };
   const reader = await renderMarkdown(source, metadata, { safe: true });
   const editable = await renderMarkdown(source, metadata, { safe: true, editable: true });
   assert.equal(editable.replace(/ data-edit-(?:from|to)="\d+"/g, ''), reader);
   const blocks = [...editable.matchAll(/data-edit-from="(\d+)" data-edit-to="(\d+)"/g)].map(([, from, to]) => source.slice(Number(from), Number(to)));
-  assert.deepEqual(blocks, ['# Title', 'A **bold** [link](/writing/).', '- one\r\n- two', '```js\r\nconst x = 1;\r\n```', '![paper](/logo.svg)', '| a | b |\r\n| - | - |\r\n| 1 | 2 |']);
+  assert.deepEqual(blocks, ['# Title', 'A **bold** [link](/writing/).', '- one\r\n- two', '```js\r\nconst x = 1;\r\n```', '![paper](/icon.svg)', '| a | b |\r\n| - | - |\r\n| 1 | 2 |']);
 });

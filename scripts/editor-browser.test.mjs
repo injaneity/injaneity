@@ -155,7 +155,7 @@ test('links still navigate on an editable page', async t => {
 });
 
 test('rendered media, tables and CRLF source survive paragraph editing and session expiry', async t => {
-  const source = '---\r\ncreated: 2026-09-15\r\ncustom: keep me\r\n---\r\n\r\n# A quiet page\r\n\r\nA **bold** paragraph.\r\n\r\n![Logo](/logo.svg)\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |\r\n\r\n<video controls src="/demo.mp4"></video>\r\n\r\n<script>window.editorPwned=true</script>';
+  const source = '---\r\ncreated: 2026-09-15\r\ncustom: keep me\r\n---\r\n\r\n# A quiet page\r\n\r\nA **bold** paragraph.\r\n\r\n![Logo](/icon.svg)\r\n\r\n| a | b |\r\n| - | - |\r\n| 1 | 2 |\r\n\r\n<video controls src="/demo.mp4"></video>\r\n\r\n<script>window.editorPwned=true</script>';
   const { page, input, expire, commits } = await setup(t, { source });
   await expect(page.locator('.reader-content figure img')).toBeVisible();
   await expect(page.locator('.reader-content table')).toBeVisible();
