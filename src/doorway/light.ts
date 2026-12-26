@@ -358,7 +358,7 @@ export async function createLight(canvas: HTMLCanvasElement) {
   }
   room.destroy();
 
-  let pending = 0, done = 0, lag = 0, detail = 1, still = 0, last = new Float32Array(), surface: GPUTexture | undefined;
+  let pending = 0, done = 0, sent = 0, pace = 16, detail = 1, still = 0, last = new Float32Array(), surface: GPUTexture | undefined;
   // `sides` is the part of the width that can be seen, and `tops` of the height. Says whether there was anything to draw.
   const render = (scene: Scene, { bounces = 1, sides = [0, 1], tops = [0, 1] } = {}) => {
     const { sun = [0, 1, 0], tint = [0, 0, 0], shade = [], lamps = [], open: [l, r, b, t, corner] = EVERYTHING, pieces = [], day = lamps.length ? 0 : 1 } = scene, { width, height } = canvas;
@@ -398,16 +398,21 @@ export async function createLight(canvas: HTMLCanvasElement) {
     picture(target); target.draw(3); target.end();
     device.queue.submit([encoder.finish()]);
     pending++;
-    const sent = performance.now();
-    void device.queue.onSubmittedWorkDone().then(() => { pending--; if (++done > 12) lag += (performance.now() - sent - lag) / 10; });
+    // The first few always take long, and after a rest there is no pace to speak of.
+    const gap = performance.now() - sent;
+    sent += gap;
+    if (done > 12 && gap < 200) pace += (gap - pace) / 12;
+    void device.queue.onSubmittedWorkDone().then(() => { pending--; done++; });
     return true;
   };
-  // Sets the canvas up to be shown at a width. A device that keeps taking long over a frame (the first few always do) gets
-  // fewer pixels, a step at a time, until it is `tired` and had better only draw what it must.
+  // Never a queue of frames. The browser can be slow to say that one is done, so a few may be on their way.
+  const busy = () => pending > 5;
+  // Sets the canvas up to be shown at a width, with fewer pixels, a step at a time, on a device that is too slow for them all: one
+  // that manages less than 25 frames a second.
   const fit = (width: number) => {
-    if (lag > 50 && detail > 0.6) { detail *= 0.8; lag = 0; }
+    if (pace > 40 && detail > 0.6) { detail *= 0.8; pace = 16; }
     const size = Math.min(1200, Math.round(width * Math.min(devicePixelRatio || 1, 2) * detail)) || 1;
     if (canvas.width !== size) canvas.width = canvas.height = size;
   };
-  return Object.assign(render, { lost: device.lost, busy: () => pending > 1, fit, tired: () => detail < 0.6 });
+  return Object.assign(render, { lost: device.lost, busy, fit });
 }

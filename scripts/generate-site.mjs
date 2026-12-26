@@ -42,7 +42,7 @@ async function assetTags() {
 // an article without one yet gets plain daylight.
 const doorwayDir = path.join(root, 'public/doorway');
 const shadowOf = (document) => (existsSync(path.join(doorwayDir, `${document.slug}.webp`)) ? document.slug : null);
-const doorway = (className, picture, live = '') => `<div class="doorway ${className}"${live} aria-hidden="true"><div class="doorway-picture"><img src="${versioned(`/doorway/${picture}.webp`)}" alt="" width="1000" height="1000" fetchpriority="high"></div></div>`;
+const doorway = (className, picture) => `<div class="doorway ${className}" aria-hidden="true"><div class="doorway-picture"><img src="${versioned(`/doorway/${picture}.webp`)}" alt="" width="1000" height="1000" fetchpriority="high"></div></div>`;
 const { module: { default: shadows, rayOf, sceneOf } } = await runnerImport(path.join(root, 'src/doorway/shadows.ts'), { root, configFile: false, logLevel: 'error' });
 // The colour of that light, for what the page highlights. Pages without a doorway keep the one in theme.css.
 const rayStyle = (document) => {
@@ -50,8 +50,6 @@ const rayStyle = (document) => {
   return ['profile', 'article'].includes(document.kind) ? ` style="--ray: ${rayOf(shadow ? sceneOf(shadow, 1) : sceneOf('daylight', 0))}"` : '';
 };
 const thrown = (name) => (name in shadows ? ` data-shadow="${name}"` : '');
-// Of articles' own pages, only those whose shadow moves need the light itself.
-const moving = (name) => (name in shadows && JSON.stringify(sceneOf(name, 1, 9.1)) !== JSON.stringify(sceneOf(name, 1)) ? thrown(name) : '');
 const external = (href) => (/^https?:/.test(href) ? ' target="_blank" rel="noopener noreferrer"' : '');
 
 // The writing and the experience are parts of the home page. Their own pages stay, as the place where they are edited.
@@ -98,7 +96,7 @@ function pageHtml({ document, documents, article, assets, parts }) {
     <div class="site-shell">
       <div class="eink-page">
         <header class="reader-header" data-reader-header><p class="reader-header-metadata"><a href="/" rel="author">⎇ zanechee.dev</a></p></header>
-        <main id="main-content" class="article-frame" tabindex="-1" aria-label="${escapeHtml(title)}">${home ? `<div class="landing-open"></div>` : document.kind === 'article' ? doorway('doorway-top', shadow ? shadow : 'daylight', moving(shadow)) : ''}<article class="reader-content" data-reader-content>${article}</article>${home ? parts : ''}</main>
+        <main id="main-content" class="article-frame" tabindex="-1" aria-label="${escapeHtml(title)}">${home ? `<div class="landing-open"></div>` : document.kind === 'article' ? doorway('doorway-top', shadow ? shadow : 'daylight') : ''}<article class="reader-content" data-reader-content>${article}</article>${home ? parts : ''}</main>
         ${primary}
       </div>
     </div>
