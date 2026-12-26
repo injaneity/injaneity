@@ -12,7 +12,7 @@ modified: 2026-06-13
 
 ### Computer Use Engineer, [cua.ai (YC25)](https://cua.ai)
 ###### **Contract** · June 2026 - Present
-Working on with the Cua team to build better **computer use agents for open source**. Taking the lessons learnt from maintaining [pi-computer-use](https://github.com/injaneity/pi-computer-use) to push boundaries and shape the future of computer use and frontier interfaces.
+Working with the Cua team to build better **computer use agents for open source**. Taking the lessons learnt from maintaining [pi-computer-use](https://github.com/injaneity/pi-computer-use) to push boundaries and shape the future of computer use and frontier interfaces.
 
 
 ### Software Engineer, [JPMorganChase](https://www.jpmorganchase.com/)

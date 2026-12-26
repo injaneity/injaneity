@@ -32,17 +32,23 @@ test('text stays readable on the page, in the light and on its wash', async () =
   }
 });
 
-test('the light stands still, and the koala only comes out by day', async () => {
-  const { module: { default: shadows, daylight, sceneOf } } = await runnerImport('src/doorway/shadows.ts', { configFile: false, logLevel: 'error' });
-  const minutes = Array.from({ length: 3000 }, (_, i) => i / 10), day = minutes.map((now) => daylight(0.555, now));
-  for (const { shade, ...light } of day) assert.deepEqual(light, (({ shade: none, ...rest }) => rest)(daylight(0.555)));
-  const out = day.filter(({ shade }) => shade.length).length / day.length;
-  assert.ok(out > 0.05 && out < 0.4, `the koala is out ${Math.round(out * 100)}% of the time`);
-  assert.deepEqual(daylight(0.555).shade, [], 'the still is empty');
-  for (const t of [0.72, 0.8, 1]) for (const now of minutes) assert.equal(daylight(t, now).shade.length, 0, `the koala is in the sunset at ${t}`);
-  for (const name of Object.keys(shadows)) for (const now of [0, 7, 100]) {
-    const { lamps, pieces = [] } = sceneOf(name, 1, now);
-    assert.deepEqual(lamps, sceneOf(name, 1).lamps, `${name}: the lamps moved`);
-    assert.ok(pieces.length <= 256 && pieces.flat().every(Number.isFinite), `${name}: more pieces than are drawn, or a broken one`);
+test('the koala comes and goes, each time differently, and only by day', async () => {
+  const load = (file) => runnerImport(file, { configFile: false, logLevel: 'error' }).then(({ module }) => module);
+  const { default: shadows, daylight, sceneOf } = await load('src/doorway/shadows.ts'), { greeting, visit } = await load('src/doorway/koala.ts');
+  const seen = (one, at, t = 0.555) => daylight(t, (edge) => one.pieces(at, edge, t)).shade;
+  const visits = Array.from({ length: 300 }, (_, i) => visit(!i));
+  for (const one of visits) {
+    assert.ok(one.wait >= 1 && one.wait <= 13 && one.long < 20, 'it comes soon enough, and leaves');
+    for (const at of [0, one.long, one.long + 1e-9]) assert.deepEqual(seen(one, at), [], 'it starts and ends out of sight');
+    const moments = Array.from({ length: 200 }, (_, i) => seen(one, (one.long * i) / 199));
+    assert.ok(moments.some((pieces) => pieces.length), 'it is seen');
+    assert.ok(moments.flat(2).every(Number.isFinite), 'every piece is whole');
+    for (const t of [0.71, 0.8, 1]) assert.deepEqual(seen(one, one.long / 2, t), [], `it is in the sunset at ${t}`);
+    // A frame moves its feet by less than a hand's width, or it would seem to jump.
+    for (let at = 0; at < one.long; at += 1 / 60) { const [a, b] = [seen(one, at), seen(one, at + 1 / 60)]; if (a.length && b.length) assert.ok(Math.hypot(a[0][0] - b[0][0], a[0][1] - b[0][1]) < 0.12, `it jumps at ${at}`); }
   }
+  assert.ok(new Set(visits.map(({ wait }) => Math.round(wait))).size > 5 && new Set(visits.map(({ long }) => Math.round(long))).size > 4, 'no two are alike');
+  const hello = greeting(true);
+  for (const at of [0, hello.long]) assert.deepEqual(sceneOf('cua-ai', 1, hello.pose(at)), sceneOf('cua-ai', 1), 'a wave starts and ends at rest');
+  for (const name of Object.keys(shadows)) assert.ok((sceneOf(name, 1).pieces ?? []).length <= 256, `${name}: more pieces than are drawn`);
 });

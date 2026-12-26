@@ -84,7 +84,6 @@ test('every article opens with a doorway picture that exists, and home links to 
     if (!html.includes('"@type":"BlogPosting"')) continue;
     const picture = html.match(/<div class="doorway doorway-top"[^]*?<img src="([^"]+)"/)?.[1];
     assert.ok(picture && (await stat(path.join(dist, picture.split('?')[0]))).isFile(), `${route}: doorway picture`);
-    assert.equal(/class="doorway doorway-top" data-shadow/.test(html), ['/eytzinger/', '/batching-parallelism-computer-use/', '/what-exactly-is-computer-use/'].includes(route), `${route}: live only if its shadow moves`);
     if (!hidden.has(route)) assert.ok(home.match(/<nav class="landing-part landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
   }
 });

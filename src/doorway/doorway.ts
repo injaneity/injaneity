@@ -1,14 +1,12 @@
 // The doorway on the home page: scrolling slides it right and moves the sun behind the wall;
 // pointing at an article or reading about a company throws its shadow, and the next one rearranges what throws it.
-// Left alone, the page scrolls itself to the intro. Only after that does anything move by itself, and only what a shadow is of: a
-// koala, a tree, a sculpture. The light stays put, and while nothing changes nothing is drawn.
+// Left alone, the page scrolls itself to the intro. After that the koala (koala.ts) comes by now and then, the only thing that moves
+// by itself. While nothing changes nothing is drawn.
 // The light is live (light.ts). Without WebGPU the picture in the page stays, and still slides.
-import { clamp, ease } from './life';
+import { clamp, ease } from './ease';
+import { greeting, visit, type Greeting, type Visit } from './koala';
 import { createLight, type Scene } from './light';
 import { between, daylight, rayOf, sceneOf } from './shadows';
-export { startShadow } from './article';
-
-const LONG = 120000;
 
 // What scrolls: the article frame on wide screens, the page itself on narrow ones.
 const boxOf = (frame: HTMLElement) => (getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!);
@@ -112,7 +110,9 @@ export function startDoorway(doorway: HTMLElement) {
   let scene = '', day = 1, slide = 0, rise = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
   let before: Scene = {}, behind: Scene = {};
   let queued = 0, waiting = 0, time = 0, drawn = 0, warm = 0, ray = '';
-  let clock = 0, awake = false, touched = performance.now(), scrolled = false;
+  let awake = false, scrolled = false;
+  // What the koala does next, `clock` seconds in, where it can be seen: in the intro by day, or as the company it stands for.
+  let guest: Visit | null = null, host: Greeting | null = null, clock = 0;
 
   // Some phone browsers lay a bar over the end of the page, which then has less to show than its full height.
   // And some change that height as their bars hide, which takes a scroll.
@@ -187,26 +187,34 @@ export function startDoorway(doorway: HTMLElement) {
       day = step(day, pointed ? 0 : 1, 700);
       shown = step(shown, 1, 1600);
       moved = step(moved, 1, 1100);
-      if (day === 1) scene = ''; else behind = between(before, sceneOf(scene, shown, clock), ease(moved));
-      const light: Scene = { ...daylight(sun, clock), ...behind, day: ease(day) }, first = warm < 8 && box.width > 0;
+      if (day === 1) scene = '';
+      const ready = awake && warm === 8 && box.width > 0, intro = ready && day === 1 && sun < 0.71, among = ready && scene === 'cua-ai', act = intro ? guest : among ? host : null;
+      // Waiting takes as long as it takes; what it does is only ever a frame at a time, so that it never jumps.
+      if (act) clock += clock < act.wait ? Math.min(spent / 1000, act.wait - clock) : dt / 1000;
+      if (!act || clock >= act.wait + act.long) {
+        clock = 0;
+        guest = intro ? visit(!guest) : null;
+        host = among ? greeting(!host) : null;
+      }
+      const next = guest ?? host, wait = next ? next.wait - clock : 0, into = Math.max(0, -wait);
+      if (scene) behind = between(before, sceneOf(scene, shown, host?.pose(into)), ease(moved));
+      const light: Scene = { ...daylight(sun, (edge) => guest?.pieces(into, edge, sun) ?? []), ...behind, day: ease(day) }, first = warm < 8 && box.width > 0;
       if (!pointed && !moving) highlight(daylight(sun));
       // Nothing to draw while the editor hides it, or while it is scrolled away. Sixty times a second is enough on any screen.
-      let stirring = render.busy();
-      if (!stirring && now - drawn > 11 && (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200))) {
+      let drawing = now - drawn <= 11 || render.busy();
+      if (!drawing && (first || (box.width && box.bottom > -200 && box.top < innerHeight + 200))) {
         render.fit(box.width);
         // The part in view, and a little more, since it may move before the next one.
         const part = (start: number, long: number, view: number) => [clamp(-start / long - 0.03), Math.max(0.01, clamp((view - start) / long + 0.03))];
-        stirring = render(light, { sides: part(box.left, box.width, innerWidth), tops: part(box.top, box.height, innerHeight) });
+        drawing = render(light, { sides: part(box.left, box.width, innerWidth), tops: part(box.top, box.height, innerHeight) });
         drawn = now;
         // Shown once the light has had time to bounce; until then the picture in the page stands in.
         if (first && ++warm === 8) picture.append(canvas);
       }
       if (first) moving = true;
-      // Things move until nobody has touched the page for LONG, and never on a device that is struggling as it is.
-      const alive = awake && warm === 8 && box.width > 0 && !render.tired() && now - touched < LONG;
-      if (alive) clock += Math.min(250, spent) / 1000;
-      // Thirty frames a second are enough for them, and while they are still it is enough to look now and then.
-      if (!moving && (stirring || alive)) { waiting = window.setTimeout(go, stirring ? 22 : 110); return; }
+      // Light bounces once a frame, so it takes a few more to settle. After that, sleep until the koala is due.
+      if (drawing || (next && wait <= 0)) moving = true;
+      else if (!moving && next) { waiting = window.setTimeout(go, wait * 1000); return; }
     }
     if (moving) go(); else time = 0;
   };
@@ -254,7 +262,6 @@ export function startDoorway(doorway: HTMLElement) {
     if (next !== read) { read = next; point(next); } else if (!next && pointed && sunAt() < 1) point(null);
   };
   for (const box of [frame, window]) box.addEventListener('scroll', () => { scrolled = true; go(); }, { passive: true });
-  for (const type of ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown']) addEventListener(type, () => { if (performance.now() - touched > LONG) go(); touched = performance.now(); }, { passive: true });
   addEventListener('resize', () => { measure(); go(); });
   go();
   // Nothing waits for the light: until it is ready the picture in the page moves on its own.
