@@ -29,8 +29,10 @@ try {
     };
     return ['daylight', ...Object.keys(shadows)];
   });
+  // Companies only ever cast theirs on the home page, live.
+  const paged = names.filter((name) => name === 'daylight' || existsSync(path.join(import.meta.dirname, `../src/content/${name}.md`)));
   for (const name of only) if (!names.includes(name)) throw new Error(`No shadow for ${name} in src/doorway/shadows.ts`);
-  for (const name of only.length ? only : names) {
+  for (const name of only.length ? only : paged) {
     const file = path.join(out, `${name}.webp`);
     if (!only.length && existsSync(file)) continue;
     const png = Buffer.from((await page.evaluate((name) => still(name), name)).split(',')[1], 'base64');

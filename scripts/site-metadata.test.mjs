@@ -38,7 +38,8 @@ test('every markdown page has a canonical URL, description, parseable entity gra
 
 test('all local pages that are not hidden are reachable by following HTML links from the homepage', async () => {
   const visited = new Set();
-  const pending = ['/'];
+  // The writing and the experience are parts of home. Their own pages are where they are edited, linked to for the owner alone.
+  const pending = ['/', '/writing/', '/01-experience/'];
   while (pending.length) {
     const route = pending.shift();
     if (visited.has(route)) continue;
@@ -83,7 +84,7 @@ test('every article opens with a doorway picture that exists, and home links to 
     if (!html.includes('"@type":"BlogPosting"')) continue;
     const picture = html.match(/<div class="doorway doorway-top"[^]*?<img src="([^"]+)"/)?.[1];
     assert.ok(picture && (await stat(path.join(dist, picture.split('?')[0]))).isFile(), `${route}: doorway picture`);
-    if (!hidden.has(route)) assert.ok(home.match(/<nav class="landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
+    if (!hidden.has(route)) assert.ok(home.match(/<nav class="landing-part landing-writing"[^]*?<\/nav>/)[0].includes(`href="${route}"`), `${route}: missing from home`);
   }
 });
 

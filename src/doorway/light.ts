@@ -3,11 +3,15 @@
 // grid of cells, and each patch of surface looks along K directions once to find which patches it can see. The room
 // never changes, so moving a lamp or a shadow only means adding up those patches again.
 // Bounced light is smooth, so pixels read it from small maps, one per surface in view.
+import type { Piece } from './pieces';
+
 const G = [30, 41, 75], K = 192, CELL = 0.8 / 3; // 27 cm cells: x -4…4, y 0…11, z -2…18
 
-export const EVERYTHING = [-3, 3, -1.9, 3.8]; // an opening wider than the door can show
+export const EVERYTHING = [-3, 3, -1.9, 3.8, 0]; // an opening wider than the door can show
 
-export type Scene = { sun?: number[]; tint?: number[]; lamps?: { at: number[]; light: number[]; soft: number }[]; open?: number[]; boards?: number[][]; day?: number }; // day: 1 is the sun alone, 0 the lamps alone
+// `open` is [left, right, bottom, top, corner radius]; the pieces are described in pieces.ts. `pieces` stand before the lamps and
+// `shade` before the sun. day: 1 is the sun alone, 0 the lamps alone.
+export type Scene = { sun?: number[]; tint?: number[]; shade?: Piece[]; lamps?: { at: number[]; light: number[]; soft: number }[]; open?: number[]; pieces?: Piece[]; day?: number };
 
 // A face is an axis times two, plus one if it looks backwards along it. A point is a cell and the face light arrives on.
 const solid = ([x, y, z]: number[]) => {
@@ -22,7 +26,7 @@ const MAPS = [
   { face: 1, deep: [16, 17, 18], axes: [2, 1], from: [0, 0], to: [42, 12] }, // right
   { face: 3, deep: [6, 7, 8], axes: [2, 0], from: [0, 9], to: [42, 21] }, // ceiling
 ];
-const NONE = 0xffffffff;
+const NONE = 0xffffffff, MOST = 512;
 
 function survey() {
   const slots = new Uint32Array(G[0] * G[1] * G[2] * 6).fill(NONE), points: number[] = [], texels: number[] = [];
@@ -75,9 +79,10 @@ const G = vec3i(${G.join()}); const CELL = ${CELL}; const NONE = ${NONE}u;
 const PATCHES = ${patches}u; const POINTS = ${count}u; const RAYS = ${rays}u;
 const DOOR = .8; const LINTEL = 2.15; const FAR = 18.;
 const L0 = vec3f(-3.4, 1.6, 8.7);
-struct Scene { res: vec2f, boards: f32, day: f32, sun: vec4f, tint: vec4f, at: array<vec4f, 2>, light: array<vec4f, 2> }
+struct Scene { res: vec2f, corner: f32, day: f32, sun: vec4f, tint: vec4f, at: array<vec4f, 2>, light: array<vec4f, 2>, open: vec4f, count: vec4f }
+struct Piece { a: vec2f, along: vec2f, long: f32, from_: f32, to: f32, round_: f32, ink: f32, edge: f32, lean: f32 }
 @group(0) @binding(0) var<uniform> S: Scene;
-@group(0) @binding(1) var<storage, read> boards: array<vec4f>;
+@group(0) @binding(1) var<storage, read> pieces: array<Piece>; // those before the lamps, then those before the sun
 @group(0) @binding(2) var<storage, read_write> seen: array<u32>;     // per point and direction: the patch in sight, two to a number
 @group(0) @binding(3) var<storage, read_write> glow: array<vec4f>;   // per patch: light leaving it
 @group(0) @binding(4) var<storage, read_write> air: array<vec4f>;    // per point: light arriving. The patches come first
@@ -87,7 +92,8 @@ struct Scene { res: vec2f, boards: f32, day: f32, sun: vec4f, tint: vec4f, at: a
 @group(0) @binding(8) var<storage, read> slots: array<u32>;
 @group(0) @binding(9) var<storage, read> texels: array<vec4u>;
 @group(0) @binding(10) var mapsOut: texture_storage_2d_array<rgba16float, write>;
-@group(1) @binding(0) var stencils: texture_2d<f32>;
+@group(0) @binding(11) var cuts: texture_storage_2d_array<rgba16float, write>;
+@group(1) @binding(0) var stencils: texture_2d_array<f32>;          // what the lamps get past, and what the sun does
 @group(1) @binding(1) var linear: sampler;
 @group(1) @binding(2) var maps: texture_2d_array<f32>;               // bounced light on each of MAPS; the sixth is the sky on the floor
 @group(1) @binding(3) var wall: texture_2d<f32>;                     // all light on the far wall, for reflections
@@ -95,22 +101,40 @@ struct Scene { res: vec2f, boards: f32, day: f32, sun: vec4f, tint: vec4f, at: a
 
 fn band(x: f32, a: f32, b: f32, w: f32) -> f32 { return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }
 
+// How much of a point a piece covers: a bar with square ends, a rod with round ones, or anything between.
+fn cover(p: vec2f, i: u32) -> f32 {
+  let b = pieces[i]; let q = p - b.a; let t = dot(q, b.along); let s = abs(b.along.x * q.y - b.along.y * q.x);
+  let on = clamp(t, 0., b.long); let half = mix(b.from_, b.to, on / max(b.long, 1e-4));
+  if (s > max(b.from_, b.to) + b.edge) { return 0.; }
+  let away = mix(max(max(-t, t - b.long), (s - half) * b.lean), length(vec2f(t - on, s)) - half, b.round_);
+  return 1. - smoothstep(-b.edge, b.edge, away);
+}
 // Whatever stands beside the door, first as a hard outline where its shadow falls on the far wall…
 @compute @workgroup_size(8, 8) fn outline(@builtin(global_invocation_id) id: vec3u) {
-  let p = (vec2f(id.xy) + .5) / 256. * 5.6 - vec2f(2.8, 1.8); let w = .011;
-  var dark = 0.;
-  for (var i = 0u; i < u32(S.boards) && dark < 1.; i++) { let b = boards[i]; dark += band(p.x, b.x - .011 * (b.x + 3.4), b.y, w) * band(p.y, b.z, b.w, w); }
-  textureStore(out, id.xy, vec4f((1. - min(dark, 1.)) * band(p.x, -2.6, 2.6, w) * band(p.y, -1.5, 3.4, w)));
+  let p = (vec2f(id.xy) + .5) / 256. * 5.6 - vec2f(2.8, 1.8); let w = .011; let sun = id.z == 1u;
+  if (S.day == select(1., 0., sun)) { return; }
+  var dark = 0.; var hole = 0.;
+  for (var i = u32(select(0., S.count.x, sun)); i < u32(select(S.count.x, S.count.y, sun)); i++) {
+    let k = cover(p, i) * pieces[i].ink; dark += max(k, 0.); hole -= min(k, 0.);
+  }
+  var clear = 1. - min(dark, 1.) * (1. - min(hole, 1.));
+  if (!sun) {
+    let half = (S.open.yw - S.open.xz) / 2.; let c = min(S.corner, min(half.x, half.y)); let q = abs(p - S.open.xz - half) - half + c;
+    clear *= (1. - smoothstep(-w, w, length(max(q, vec2f(0))) + min(max(q.x, q.y), 0.) - c)) * band(p.x, -2.6, 2.6, w) * band(p.y, -1.5, 3.4, w);
+  }
+  textureStore(cuts, id.xy, id.z, vec4f(clear));
 }
 // …then as soft as the lamp is wide.
 @compute @workgroup_size(8, 8) fn soften(@builtin(global_invocation_id) id: vec3u) {
+  if (S.day == select(1., 0., id.z == 1u)) { return; }
   let p = (vec2f(id.xy) + .5) / 256.; var sum = 0.;
   for (var i = 0; i < 48; i++) {
-    let a = f32(i) * 2.399963; let r = sqrt((f32(i) + .5) / 48.) * S.at[0].w * 5.64 / 5.6;
-    sum += textureSampleLevel(stencils, linear, p + r * vec2f(cos(a), sin(a)), 0.).r / 48.;
+    let a = f32(i) * 2.399963; let r = sqrt((f32(i) + .5) / 48.) * select(S.at[0].w, S.count.z, id.z == 1u) * 5.64 / 5.6;
+    sum += textureSampleLevel(stencils, linear, p + r * vec2f(cos(a), sin(a)), id.z, 0.).r / 48.;
   }
-  textureStore(out, id.xy, vec4f(sum));
+  textureStore(cuts, id.xy, id.z, vec4f(sum));
 }
+fn past(at: vec2f, layer: i32) -> f32 { return textureSampleLevel(stencils, linear, (at + vec2f(2.8, 1.8)) / 5.6, layer, 0.).r; }
 
 fn dusk() -> f32 { return smoothstep(.1, .56, -normalize(S.sun.xyz).x); }
 fn sky(p: vec3f, n: vec3f) -> vec3f {
@@ -128,7 +152,8 @@ fn direct(p: vec3f, n: vec3f) -> vec3f {
     let sun = normalize(S.sun.xyz); let s = (11.4 - p.y) / sun.y; let q = p + sun * s; let top = q + sun * .6 / sun.y;
     // The lower the sun, the softer its edges, and the redder: blue and green give out first.
     let dusk = dusk(); let w = .007 * s * (1. + 9. * dusk);
-    let k = band(q.z, 16.2, 18.2 + 2. * dusk, w) * band(top.x, -7.35, 4., w);
+    var k = band(q.z, 16.2, 18.2 + 2. * dusk, w) * band(top.x, -7.35, 4., w);
+    if (n.z < -.5) { k *= past(p.xy, 1); }
     // The last of it stays on the wall: a sliver on the floor beneath looks like a strip light.
     let rests = 1. - smoothstep(0., .5, dusk) * step(.5, n.y);
     // The sun is let in brighter than the lamps.
@@ -138,7 +163,7 @@ fn direct(p: vec3f, n: vec3f) -> vec3f {
   for (var i = 0; i < 2; i++) {
     let v = S.at[i].xyz - p; let d = length(v); let q = p + v * (10.1 - p.z) / v.z;
     let w = L0 + (q - L0) * (FAR - L0.z) / (10.1 - L0.z);
-    let k = textureSampleLevel(stencils, linear, (w.xy + vec2f(2.8, 1.8)) / 5.6, 0.).r * step(10.1, p.z);
+    let k = past(w.xy, 0) * step(10.1, p.z);
     e += min(max(dot(v, n) / d, 0.) * 88. / (d * d), 6.) * k * S.light[i].rgb;
   }
   return e;
@@ -300,10 +325,10 @@ export async function createLight(canvas: HTMLCanvasElement) {
   const { UNIFORM, STORAGE, COPY_DST } = GPUBufferUsage, { STORAGE_BINDING, TEXTURE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
   const buffer = (size: number, usage = STORAGE) => device.createBuffer({ size, usage });
   const filled = (data: Uint32Array<ArrayBuffer> | Float32Array<ArrayBuffer>) => { const made = buffer(data.byteLength, STORAGE | COPY_DST); device.queue.writeBuffer(made, 0, data); return made; };
-  const uniform = buffer(112, UNIFORM | COPY_DST), boards = buffer(256 * 16, STORAGE | COPY_DST), room = filled(slots);
-  const own = [uniform, boards, buffer(points.length * rays * 2), buffer(patches * 16), buffer(points.length * 16), null, filled(points), filled(ways), room, filled(texels)];
+  const uniform = buffer(144, UNIFORM | COPY_DST), list = buffer(MOST * 48, STORAGE | COPY_DST), room = filled(slots);
+  const own = [uniform, list, buffer(points.length * rays * 2), buffer(patches * 16), buffer(points.length * 16), null, filled(points), filled(ways), room, filled(texels)];
   const texture = (size: number[], usage = STORAGE_BINDING) => device.createTexture({ size, format: 'rgba16float', usage: usage | TEXTURE_BINDING });
-  const hard = texture([256, 256]).createView(), soft = texture([256, 256]).createView(), wall = texture([256, 192]).createView(), maps = texture([79, 45, 6]).createView();
+  const hard = texture([256, 256, 2]).createView(), soft = texture([256, 256, 2]).createView(), wall = texture([256, 192]).createView(), maps = texture([79, 45, 6]).createView();
   const linear = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
   type Bound = Record<number, GPUBindingResource>;
   const entries = (bound: Bound) => Object.entries(bound).map(([binding, resource]) => ({ binding: Number(binding), resource }));
@@ -319,7 +344,7 @@ export async function createLight(canvas: HTMLCanvasElement) {
     return Object.assign((pass: GPUComputePassEncoder | GPURenderPassEncoder) => { pass.setPipeline(pipeline as never); groups.forEach((group, i) => pass.setBindGroup(i, group)); }, { read: (bound: Bound) => { groups[1] = bind(1, bound); } });
   };
   const [outline, soften, sweep, light, gather, bake, paint, build, picture] = await Promise.all([
-    stage('outline', [0, 1], { 5: hard }), stage('soften', [0], { 5: soft }, { 0: hard, 1: linear }), stage('sweep', [0, 2, 6, 7, 8]),
+    stage('outline', [0, 1], { 11: hard }), stage('soften', [0], { 11: soft }, { 0: hard, 1: linear }), stage('sweep', [0, 2, 6, 7, 8]),
     stage('light', [0, 3, 4, 6], {}, { 0: soft, 1: linear }), stage('gather', [2, 3, 4, 6, 7]), stage('bake', [0, 4, 9], { 10: maps }),
     stage('paint', [0], { 5: wall }, { 0: soft, 1: linear, 2: maps }), stage('build', [0]), stage('draw', [0]),
   ]);
@@ -336,12 +361,17 @@ export async function createLight(canvas: HTMLCanvasElement) {
   let pending = 0, surface: GPUTexture | undefined;
   // `sides` is the part of the width that can be seen.
   const render = (scene: Scene, { bounces = 1, sides = [0, 1] } = {}) => {
-    const { sun = [0, 1, 0], tint = [0, 0, 0], lamps = [], open: [l, r, b, t] = EVERYTHING, boards: pieces = [], day = lamps.length ? 0 : 1 } = scene, { width, height } = canvas;
-    const list = [[-30, l, -30, 30], [r, 30, -30, 30], [l, r, t, 30], [l, r, -30, b], ...pieces];
+    const { sun = [0, 1, 0], tint = [0, 0, 0], shade = [], lamps = [], open: [l, r, b, t, corner] = EVERYTHING, pieces = [], day = lamps.length ? 0 : 1 } = scene, { width, height } = canvas;
+    const all = [...pieces, ...shade].slice(0, MOST), before = Math.min(pieces.length, MOST);
     const at = [0, 1].flatMap((i) => (lamps[i] ? [-3.4 + lamps[i].at[0], 1.6 + lamps[i].at[1], 8.7, lamps[i].soft] : [0, 0, 0, 0]));
     const colour = [0, 1].flatMap((i) => (lamps[i] ? [...lamps[i].light.map((v) => v * 3.1 * (1 - day)), 0] : [0, 0, 0, 0]));
-    device.queue.writeBuffer(uniform, 0, new Float32Array([width, height, list.length, day, ...sun, 0, ...tint, 0, ...at, ...colour]));
-    device.queue.writeBuffer(boards, 0, new Float32Array(list.flat()));
+    // A wall has a thickness, which narrows what the lamp sees through it.
+    const cut = [l, r - 0.011 * (r + 3.4), b, t];
+    device.queue.writeBuffer(uniform, 0, new Float32Array([width, height, corner, day, ...sun, 0, ...tint, 0, ...at, ...colour, ...cut, before, all.length, 0.012, 0]));
+    device.queue.writeBuffer(list, 0, new Float32Array(all.flatMap(([ax, ay, bx, by, from, to, round, ink, blur]) => {
+      const long = Math.hypot(bx - ax, by - ay), along = long > 1e-5 ? [(bx - ax) / long, (by - ay) / long] : [1, 0];
+      return [ax, ay, ...along, long, from, to, round, ink, 0.011 + blur, 1 / Math.hypot(1, long > 1e-5 ? (from - to) / long : 0), 0];
+    })));
     const encoder = device.createCommandEncoder();
     const fill = (view: GPUTextureView) => encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] });
     if (surface?.width !== width) {
@@ -352,7 +382,7 @@ export async function createLight(canvas: HTMLCanvasElement) {
       picture.read({ 0: soft, 1: linear, 2: maps, 3: wall, 4: view });
     }
     const pass = encoder.beginComputePass();
-    if (day < 1) for (const cut of [outline, soften]) { cut(pass); pass.dispatchWorkgroups(32, 32); }
+    for (const cut of [outline, soften]) { cut(pass); pass.dispatchWorkgroups(32, 32, 2); }
     for (let i = 0; i < bounces; i++) { light(pass); pass.dispatchWorkgroups(Math.ceil(patches / 64)); gather(pass); pass.dispatchWorkgroups(Math.ceil(points.length / 64)); }
     bake(pass); pass.dispatchWorkgroups(Math.ceil(texels.length / 256));
     paint(pass); pass.dispatchWorkgroups(32, 24);
