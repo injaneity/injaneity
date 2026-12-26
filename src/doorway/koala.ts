@@ -21,7 +21,7 @@ export const koala = ({ lean = 0, tilt = 0, ears = 0, arm = 0, wave = 0, paw = 0
       const [x, y] = points.at(-1)!;
       points.push([x + side * long * sin(0.42 + angle), y - long * cos(0.42 + angle)]);
     }
-    return line(points, 0.2, 0.21 + 0.03 * up);
+    return line(points, 0.2 + 0.03 * up, 0.21 + 0.07 * up);
   });
   // An ear hangs from where it meets the head.
   const both = [-1, 1].flatMap((side) => moved(moved([
@@ -75,19 +75,19 @@ function swings(start: number) {
 // Something it does: seconds to wait before it, and how long it takes. The first of them comes soon.
 export type Act = { wait: number; long: number };
 
-// Peeking around the shadow's edge: an ear first, then most of its face, a wave, and gone again. It never comes all the way out.
+// Peeking around the shadow's edge: an ear first, then its face, a wave, and gone again. It never comes all the way out.
 // `edge` is how far along the wall the shadow ends at a height. `t` is the way down to the writing, as it is gone before the light turns,
 // and `near` the way from the first screen to the intro, as it leaves the door to itself there.
 export type Visit = Act & { pieces: (at: number, edge: (y: number) => number, t: number, near?: number) => Piece[] };
 export function visit(first: boolean): Visit {
   const lively = some(0.9, 1.15), look = some(0.42, 0.56), shy = !first && Math.random() < 0.3 ? some(0.5, 0.7) : 0;
   const seen = (shy ? 2 * shy : 0) + some(0.7, 1.15), raise = seen + some(0.12, 0.3), { end, wave } = swings(raise + some(0.28, 0.36)), leave = end + some(0.25, 0.5);
-  const [curious, glad, phase] = [some(0.1, 0.24), some(-0.32, -0.2), some(0, 6)], reach = some(0.24, 0.34), size = 0.86, foot = 0.5;
+  const [curious, glad, phase] = [some(0.2, 0.36), some(0.06, 0.18), some(0, 6)], reach = some(0.4, 0.48), foot = 0.35;
   const { long, move } = act((at) => ({
     // It looks before it comes, and just before it goes it leans the other way.
     out: at < seen ? (shy && at > shy && at < 2 * shy ? look * 0.35 : look * ease(clamp(at / 0.55))) : at < leave ? 1 : at < leave + 0.12 ? 1.05 : -0.12,
-    tilt: (at < seen ? curious : at < leave ? glad : 0.1) + 0.025 * sin(at * 2.1 + phase),
-    arm: at > raise && at < end ? 1.08 : 0,
+    tilt: (at < seen ? curious : at < leave ? glad : 0.25) + 0.025 * sin(at * 2.1 + phase),
+    arm: at > raise && at < end ? 1 : 0,
     wave: wave(at),
   }), (at, out) => at > leave + 0.3 && out < 0.01, lively);
   return {
@@ -96,10 +96,10 @@ export function visit(first: boolean): Visit {
     pieces(at, edge, t, near = 1) {
       const may = ease(clamp((0.71 - t) / 0.1)) * ease(clamp((near - 0.6) / 0.3));
       if (at <= 0 || at >= long || may <= 0) return [];
-      const { out, lean, tilt, ...rest } = move(at), come = out * may, bent = 0.08 + 0.1 * come + lean, high = 0.83 * size;
-      // The head is what shows, wherever the feet are.
-      const head = edge(foot + (0.35 + 0.83 * cos(bent)) * size) + 0.86 - (0.86 + reach) * come;
-      return faint(moved(koala({ ...rest, lean: bent, tilt: tilt - 0.1 }), head + high * sin(bent), foot, 0, size), 1, 0.014);
+      const { out, lean, tilt, ...rest } = move(at), come = out * may, bent = 0.15 + 0.25 * come + lean;
+      // Both ears and its face are what shows, wherever the feet are: they stay in the dark.
+      const head = edge(foot + 0.35 + 0.83 * cos(bent)) + 0.95 - (0.95 + reach) * come;
+      return faint(moved(koala({ ...rest, lean: bent, tilt: tilt - bent }), head + 0.83 * sin(bent), foot), 1, 0.014);
     },
   };
 }
