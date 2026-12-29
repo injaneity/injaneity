@@ -1,18 +1,20 @@
 @import './theme.css';
 
 /* Figtree sets the page: titles, headings and text. Departure Mono is the accent: dates, labels,
-   navigation, code. A pixel font is only crisp when a font pixel covers whole
-   screen pixels: multiples of 11px, or of 5.5px on 2x screens. */
+   navigation, code. A pixel font is crispest when a font pixel covers whole screen pixels: multiples of 11px,
+   or of 5.5px on 2x screens and 3.667px on 3x. --small is the exception on the first two: 11px is hard to read
+   and the next size up is as big as the text, so it sits between them, where it still looks clean. */
 :root {
   --sans: 'Figtree', system-ui, sans-serif;
   --reading: 17px;
   --font: 'Departure Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --text: 22px;
-  --small: 11px;
+  --small: 14px;
 }
 
 @media (min-resolution: 1.5dppx) { :root { --text: 18.333px; } }
 @media (min-resolution: 2dppx) { :root { --text: 16.5px; } }
+@media (min-resolution: 3dppx) { :root { --small: 14.667px; } }
 
 html,
 body {
@@ -128,7 +130,7 @@ button {
   .article-frame {
     box-sizing: border-box;
     position: absolute;
-    inset: 4.3125rem 0 3.8125rem;
+    inset: 4.5rem 0 4rem;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -1190,7 +1192,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .reader-content .writing-date,
 .landing-part small,
 .landing-part .owner-source,
-.landing-more {
+.link-row,
+.reader-content .link-row {
   font: var(--small)/1.6 var(--font);
   letter-spacing: 0;
 }
@@ -1247,7 +1250,17 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   color: var(--muted);
 }
 
-.landing-part small span { white-space: nowrap; }
+/* Each part but the first brings the dot before it. The line starts one dot to the left, out of sight,
+   so that one that wraps has no dot at either end. */
+.landing-experience small {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -3ch;
+  clip-path: inset(0 0 0 3ch);
+}
+
+.landing-experience small span { white-space: pre; }
+.landing-experience small span:first-child { padding-left: 3ch; }
 
 .landing-experience p {
   margin: 0.6rem 0 0;
@@ -1262,13 +1275,31 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 .landing-part p a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .landing-part p a:hover { color: var(--ray); }
 
-.landing-more {
+/* Links in a row: where else to read, where else to find Zane. */
+.link-row,
+.reader-content .link-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 1.25rem;
-  margin: 1.5rem 0 0;
   color: var(--muted);
 }
+
+.landing-part .link-row { margin: 1.5rem 0 0; }
+.reader-content .link-row { margin: 0; padding-top: 0.5rem; }
+
+/* The space around each is part of the link, so that a short one is still easy to tap. */
+.link-row a,
+.reader-content .link-row a {
+  margin: -0.5rem;
+  padding: 0.5rem;
+  color: inherit;
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.reader-content .link-row a:hover { color: var(--ray); }
 
 /* On phones the door stops at the top and the page passes behind it. As each title comes up to it,
    doorway.ts throws its shadow. Stopped, it covers

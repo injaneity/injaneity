@@ -44,6 +44,12 @@ test('article dates sit below the title while the site header stays separate', a
   assert.doesNotMatch(header, /updated|created|published|owner-controls|\/editor\//);
 });
 
+test('a paragraph of only links with dots between them is a row of links', async () => {
+  const row = await renderMarkdown('[GitHub](https://github.com/injaneity) · [Resume](!/zane.chee.resume.pdf)');
+  assert.match(row, /^<p class="link-row"><a [^>]*>GitHub<\/a> <a href="\/zane\.chee\.resume\.pdf" download[^>]*>Resume<\/a><\/p>$/);
+  for (const text of ['[One link](/a)', 'Text with [one](/a) · [two](/b)', '[one](/a) and [two](/b)']) assert.doesNotMatch(await renderMarkdown(text), /link-row/, text);
+});
+
 test('legacy editor is noindex and the inline editor stays off the reader load path', async () => {
   const reader = await readFile('dist/index.html', 'utf8');
   const editor = await readFile('dist/editor/index.html', 'utf8');
