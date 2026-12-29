@@ -59,7 +59,7 @@ function landingWriting(documents) {
   const index = documents.find((document) => document.kind === 'index'), more = [];
   visit(parse(index.content.split(indexMarker)[1] ?? ''), (node) => { if (node.type === 'link') more.push(node); });
   return `<nav class="landing-part landing-writing" id="writing" aria-labelledby="landing-writing" data-source="${index.href}"><h2 id="landing-writing">Writing</h2>${postsByDate(documents).map((post) =>
-    `<a href="${post.href}"${thrown(post.slug)}>${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`).join('')}${more.length ? `<p class="landing-more">${more.map((link) =>
+    `<a href="${post.href}"${thrown(post.slug)}>${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`).join('')}${more.length ? `<p class="link-row">${more.map((link) =>
     `<a href="${escapeHtml(link.url)}"${external(link.url)}>${escapeHtml(textOf(link))}</a>`).join('')}</p>` : ''}</nav>`;
 }
 // Each `### Role, [Company](link)` with its `######` line of dates and what follows. The company comes first here.
@@ -73,7 +73,7 @@ async function landingExperience(documents) {
   const entries = await Promise.all(jobs.map(async ({ heading, dates, body }) => {
     const link = heading.children.find((node) => node.type === 'link'), title = textOf(heading), company = link ? textOf(link) : title.split(', ').at(-1);
     const role = title.replace(company, '').replace(/,\s*$/, ''), name = company.replace(/\(.*?\)/, '').trim().toLowerCase().replace(/[^a-z\d]+/g, '-');
-    return `<article${thrown(name)}><h3>${link ? `<a href="${escapeHtml(link.url)}"${external(link.url)}>${escapeHtml(company)}</a>` : escapeHtml(company)}</h3><small>${[role, ...(dates ?? '').split(' · ')].filter(Boolean).map((part) => `<span>${escapeHtml(part)}</span>`).join(' · ')}</small>${await renderMarkdown(body.join('\n\n'))}</article>`;
+    return `<article${thrown(name)}><h3>${link ? `<a href="${escapeHtml(link.url)}"${external(link.url)}>${escapeHtml(company)}</a>` : escapeHtml(company)}</h3><small>${[role, ...(dates ?? '').split(' · ')].filter(Boolean).map((part, i) => `<span>${i ? ' · ' : ''}${escapeHtml(part)}</span>`).join('')}</small>${await renderMarkdown(body.join('\n\n'))}</article>`;
   }));
   return `<section class="landing-part landing-experience" id="experience" aria-labelledby="landing-experience" data-source="${source.href}"><h2 id="landing-experience">Experience</h2>${entries.join('')}</section>`;
 }
