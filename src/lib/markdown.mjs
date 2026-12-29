@@ -78,10 +78,10 @@ function transformArticle(metadata) {
           dateText ? [{ type: 'text', value: dateText }] : []));
       }
 
-      // A paragraph of nothing but links with dots between them is a row of links, spaced instead of dotted.
+      // A paragraph of nothing but links with dots between them is a row of links. Each brings the dot before it.
       if (node.tagName === 'p' && node.children.length > 1 && node.children.every((child, i) => (i % 2 ? child.value?.trim() === '·' : child.tagName === 'a'))) {
         node.properties.className = ['link-row'];
-        for (const child of node.children) if (child.type === 'text') child.value = ' ';
+        node.children = node.children.filter((child) => child.tagName === 'a').map((link, i) => element('span', {}, [...(i ? [{ type: 'text', value: ' · ' }] : []), link]));
       }
 
       if (node.tagName === 'a') {

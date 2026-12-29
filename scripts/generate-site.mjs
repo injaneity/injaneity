@@ -59,8 +59,8 @@ function landingWriting(documents) {
   const index = documents.find((document) => document.kind === 'index'), more = [];
   visit(parse(index.content.split(indexMarker)[1] ?? ''), (node) => { if (node.type === 'link') more.push(node); });
   return `<nav class="landing-part landing-writing" id="writing" aria-labelledby="landing-writing" data-source="${index.href}"><h2 id="landing-writing">Writing</h2>${postsByDate(documents).map((post) =>
-    `<a href="${post.href}"${thrown(post.slug)}>${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`).join('')}${more.length ? `<p class="link-row">${more.map((link) =>
-    `<a href="${escapeHtml(link.url)}"${external(link.url)}>${escapeHtml(textOf(link))}</a>`).join('')}</p>` : ''}</nav>`;
+    `<a href="${post.href}"${thrown(post.slug)}>${escapeHtml(post.title)}${post.metadata.created ? `<small>${escapeHtml(formatDate(post.metadata.created))}</small>` : ''}</a>`).join('')}${more.length ? `<p class="link-row">${more.map((link, i) =>
+    `<span>${i ? ' · ' : ''}<a href="${escapeHtml(link.url)}"${external(link.url)}>${escapeHtml(textOf(link))}</a></span>`).join('')}</p>` : ''}</nav>`;
 }
 // Each `### Role, [Company](link)` with its `######` line of dates and what follows. The company comes first here.
 async function landingExperience(documents) {
@@ -144,7 +144,7 @@ ${primary}
       : document.content;
     if (document.kind === 'index' && !document.content.includes(indexMarker)) throw new Error('Writing index is missing its posts marker');
     let article = await renderMarkdown(content, document.metadata);
-    if (document.kind === 'article') article += '<nav class="article-navigation" aria-label="More writing"><a href="/#writing">all writing</a> · <a href="/" rel="author">about the author</a></nav>';
+    if (document.kind === 'article') article += '<nav class="article-navigation link-row" aria-label="More writing"><span><a href="/#writing">all writing</a></span><span> · <a href="/" rel="author">about the author</a></span></nav>';
     const html = pageHtml({ document, documents, article, assets, parts });
     const outDir = document.slug === '00-landing' ? distDir : path.join(distDir, document.slug);
     await fs.mkdir(outDir, { recursive: true });

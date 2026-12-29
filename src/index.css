@@ -81,7 +81,7 @@ button {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.65rem;
+  gap: 1ch;
   padding: 1rem 1rem 2rem;
   font: var(--small)/1 var(--font);
   letter-spacing: 0;
@@ -206,7 +206,7 @@ button {
     bottom: 0;
     padding: 1rem 0 2rem;
     justify-content: center;
-    gap: 0.65rem;
+    gap: 1ch;
   }
 
   .reader-footer a,
@@ -329,11 +329,6 @@ button {
 }
 
 .reader-content .writing-entry :is(h2, p) {
-}
-
-.article-navigation {
-  margin-top: 2rem;
-  font: 16.5px/1.6 var(--font);
 }
 
 .skip-link {
@@ -1250,17 +1245,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
   color: var(--muted);
 }
 
-/* Each part but the first brings the dot before it. The line starts one dot to the left, out of sight,
-   so that one that wraps has no dot at either end. */
-.landing-experience small {
+/* Things in a row with dots between them. Each but the first brings the dot before it, which hangs in the gap;
+   at the start of a line it hangs outside the row, out of sight, so a line that wraps has no dot at either end. */
+.landing-experience small,
+.link-row {
   display: flex;
   flex-wrap: wrap;
-  margin-left: -3ch;
-  clip-path: inset(0 0 0 3ch);
+  column-gap: 3ch;
+  clip-path: inset(-0.5rem -0.5rem -0.5rem -1ch);
 }
 
-.landing-experience small span { white-space: pre; }
-.landing-experience small span:first-child { padding-left: 3ch; }
+:is(.landing-experience small, .link-row) span { white-space: pre; }
+:is(.landing-experience small, .link-row) span + span { margin-left: -3ch; }
 
 .landing-experience p {
   margin: 0.6rem 0 0;
@@ -1278,14 +1274,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--foreground); ou
 /* Links in a row: where else to read, where else to find Zane. */
 .link-row,
 .reader-content .link-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.25rem;
+  row-gap: 0.4rem;
   color: var(--muted);
 }
 
 .landing-part .link-row { margin: 1.5rem 0 0; }
 .reader-content .link-row { margin: 0; padding-top: 0.5rem; }
+.reader-content .article-navigation { margin-top: 1.5rem; }
 
 /* The space around each is part of the link, so that a short one is still easy to tap. */
 .link-row a,
