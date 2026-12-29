@@ -46,7 +46,7 @@ test('article dates sit below the title while the site header stays separate', a
 
 test('a paragraph of only links with dots between them is a row of links', async () => {
   const row = await renderMarkdown('[GitHub](https://github.com/injaneity) · [Resume](!/zane.chee.resume.pdf)');
-  assert.match(row, /^<p class="link-row"><a [^>]*>GitHub<\/a> <a href="\/zane\.chee\.resume\.pdf" download[^>]*>Resume<\/a><\/p>$/);
+  assert.match(row, /^<p class="link-row"><span><a [^>]*>GitHub<\/a><\/span><span> · <a href="\/zane\.chee\.resume\.pdf" download[^>]*>Resume<\/a><\/span><\/p>$/);
   for (const text of ['[One link](/a)', 'Text with [one](/a) · [two](/b)', '[one](/a) and [two](/b)']) assert.doesNotMatch(await renderMarkdown(text), /link-row/, text);
 });
 
