@@ -73,3 +73,28 @@ test('the koala comes and goes, each time differently, and only by day', async (
   for (const at of [0, hello.long]) assert.deepEqual(sceneOf('cua-ai', 1, hello.pose(at)), sceneOf('cua-ai', 1), 'a wave starts and ends at rest');
   for (const name of Object.keys(shadows)) assert.ok((sceneOf(name, 1).pieces ?? []).length <= 256, `${name}: more pieces than are drawn`);
 });
+
+test('one shadow turns into another and back into daylight, a frame at a time', async () => {
+  const load = (file) => runnerImport(file, { configFile: false, logLevel: 'error' }).then(({ module }) => module);
+  const { createStage } = await load('src/doorway/stage.ts'), { daylight, sceneOf } = await load('src/doorway/shadows.ts');
+  const stage = createStage(), next = (pointed, sun = 0, near = 0) => stage({ dt: 1000 / 60, pointed, sun, near, ready: true });
+  const settle = (...asked) => { for (let i = 0; i < 200; i++) { const now = next(...asked); if (!now.moving) return { ...now, frames: i }; } assert.fail(`${asked[0]} never settles`); };
+  const still = ({ light: { day, ...light } }, scene, message) => { assert.equal(day, scene.lamps ? 0 : 1, message); for (const part of ['pieces', 'shade', 'lamps']) assert.deepEqual(light[part] ?? [], scene[part] ?? [], message); };
+  const first = settle(null);
+  assert.deepEqual([first.frames, first.wait], [0, Infinity], 'the first screen is still, and the koala stays away');
+  still(first, daylight(0), 'it starts in daylight');
+  for (const name of ['openai', 'jpmorganchase', 'eytzinger']) {
+    const there = settle(name);
+    assert.ok(there.frames > 30 && there.wait === Infinity, `${name} takes its time, and nothing is left to wait for`);
+    still(there, sceneOf(name, 1), `${name} settles`);
+  }
+  // The koala arrives, waves, and is still again until the next time.
+  settle('cua-ai');
+  const waits = Array.from({ length: 420 }, () => next('cua-ai').wait);
+  assert.ok(waits.some((wait) => wait <= 0) && waits.at(-1) > 0 && waits.at(-1) < Infinity, 'it waves once');
+  still(next('cua-ai'), sceneOf('cua-ai', 1), 'it stands still');
+  const last = settle(null);
+  still({ light: { ...last.light, pieces: [], lamps: [] } }, daylight(0), 'it ends in daylight');
+  assert.equal(last.wait, Infinity, 'the koala is gone');
+  assert.ok(settle(null, 0.555, 1).wait < Infinity, 'it is due beside the intro');
+});
