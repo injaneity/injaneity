@@ -4,7 +4,7 @@
 // It is only ever given somewhere to go. Each part gets there like something with a weight, as a spring does, so the body leads, the
 // head comes after it and the ears after that, and nothing starts, stops or turns all at once.
 import { clamp, ease } from './ease';
-import { faint, line, moved, rod, type Piece, type Point } from './pieces';
+import { disc, line, moved, rod, type Piece, type Point } from './pieces';
 
 const { sin, cos } = Math;
 const some = (a: number, b: number) => a + (b - a) * Math.random();
@@ -12,23 +12,28 @@ const some = (a: number, b: number) => a + (b - a) * Math.random();
 // It stands with its feet at 0, nearly all head and ears. `lean` bends it at the hips and `tilt` at the neck, `ears` is how far they
 // trail behind the head, `arm` goes from 0, hanging, to 1, held up, `wave` swings it and `paw` is how far its end has followed.
 export type Pose = { lean?: number; tilt?: number; ears?: number; arm?: number; wave?: number; paw?: number };
+// An ear, big and round, a little fluffy underneath. The fur is all soft bumps: points look like straw in a shadow.
+const EAR = 0.285;
+const ear = [disc(0, 0, EAR), ...[-0.85, -1.4].map((angle) => disc(cos(angle) * EAR * 0.82, sin(angle) * EAR * 0.82, 0.08))];
+// Wide and low, and flat on top but for a tuft of hair.
+const face = [rod(-0.12, 0.07, 0.12, 0.07, 0.64), rod(-0.16, -0.1, 0.16, -0.1, 0.62), rod(-0.06, 0.33, 0.04, 0.39, 0.12, 0.08)];
+
 export const koala = ({ lean = 0, tilt = 0, ears = 0, arm = 0, wave = 0, paw = 0 }: Pose = {}): Piece[] => {
   const legs = [-1, 1].map((side) => rod(side * 0.135, 0.13, side * 0.135, 0.4, 0.25, 0.27));
   // Short, soft arms: three lengths that bend along a curve, not at an elbow. They turn, but never stretch.
   const arms = [-1, 1].flatMap((side) => {
-    const [up, swing, end] = side < 0 ? [arm, wave, paw] : [0, 0, 0], long = 0.13, points: Point[] = [[side * 0.17, 0.68]];
-    for (const angle of [1.05 * up + 0.3 * swing, 1.18 * up + 0.45 * swing + 0.2 * end, 1.3 * up + 0.45 * swing + 0.55 * end]) {
+    const [up, swing, end] = side < 0 ? [arm, wave, paw] : [0, 0, 0], long = 0.14, points: Point[] = [[side * 0.17, 0.66]];
+    const turns = [0.6 + 0.9 * up + 0.3 * swing, 0.2 + 1.45 * up + 0.45 * swing + 0.2 * end, -0.25 + 2.05 * up + 0.45 * swing + 0.55 * end];
+    for (const angle of turns) {
       const [x, y] = points.at(-1)!;
-      points.push([x + side * long * sin(0.42 + angle), y - long * cos(0.42 + angle)]);
+      points.push([x + side * long * sin(angle), y - long * cos(angle)]);
     }
-    return line(points, 0.2, 0.23);
+    return line(points, 0.22, 0.28);
   });
   // An ear hangs from where it meets the head.
-  const both = [-1, 1].flatMap((side) => moved(moved([
-    rod(side * 0.1, -0.03, side * 0.07, 0.1, 0.62, 0.64), rod(side * 0.24, 0.2, side * 0.45, 0.13, 0.22, 0.05), rod(side * 0.22, 0.02, side * 0.42, -0.1, 0.22, 0.05),
-  ], side * 0.2, 0.08), side * 0.32, 0.12, ears));
-  const head = moved([rod(-0.03, 0.32, 0.03, 0.32, 0.99), ...moved(both, 0, 0.3)], 0, 0.86, tilt);
-  return [...legs, ...moved(moved([...arms, rod(0, 0.42, 0, 0.7, 0.52, 0.44), ...head], 0, -0.35), 0, 0.35, lean)];
+  const both = [-1, 1].flatMap((side) => moved(moved(ear.map(([x, y, , , r]) => disc(x * side, y, r)), side * 0.17, 0.03), side * 0.325, 0.145, ears));
+  const head = moved(moved([...face, ...both], 0, 0.3), 0, 0.86, tilt);
+  return [...legs, ...moved(moved([...arms, rod(0, 0.42, 0, 0.66, 0.62, 0.5), ...head], 0, -0.35), 0, 0.35, lean)];
 };
 
 // A part on its way to wherever it is told to be: the `quick`er the sooner, and with little `hold` it swings past and back.
@@ -82,7 +87,7 @@ export type Visit = Act & { pieces: (at: number, edge: (y: number) => number, t:
 export function visit(first: boolean): Visit {
   const lively = some(0.9, 1.15), look = some(0.42, 0.56), shy = !first && Math.random() < 0.3 ? some(0.5, 0.7) : 0;
   const seen = (shy ? 2 * shy : 0) + some(0.7, 1.15), raise = seen + some(0.12, 0.3), { end, wave } = swings(raise + some(0.28, 0.36)), leave = end + some(0.25, 0.5);
-  const [curious, glad, phase] = [some(0.2, 0.36), some(0, 0.12), some(0, 6)], reach = some(0.4, 0.48), foot = 0.35;
+  const [curious, glad, phase] = [some(0.2, 0.36), some(0.26, 0.38), some(0, 6)], reach = some(0.6, 0.66), foot = 0.3, size = 0.94;
   const { long, move } = act((at) => ({
     // It looks before it comes, and just before it goes it leans the other way.
     out: at < seen ? (shy && at > shy && at < 2 * shy ? look * 0.35 : look * ease(clamp(at / 0.55))) : at < leave ? 1 : at < leave + 0.12 ? 1.05 : -0.12,
@@ -96,10 +101,10 @@ export function visit(first: boolean): Visit {
     pieces(at, edge, t, near = 1) {
       const may = ease(clamp((0.71 - t) / 0.1)) * ease(clamp((near - 0.6) / 0.3));
       if (at <= 0 || at >= long || may <= 0) return [];
-      const { out, lean, tilt, ...rest } = move(at), come = out * may, bent = 0.15 + 0.25 * come + lean;
-      // Both ears and its face are what shows, wherever the feet are: they stay in the dark.
-      const head = edge(foot + 0.35 + 0.83 * cos(bent)) + 0.95 - (0.95 + reach) * come;
-      return faint(moved(koala({ ...rest, lean: bent, tilt: tilt - bent }), head + 0.83 * sin(bent), foot), 1, 0.014);
+      const { out, lean, tilt, ...rest } = move(at), come = out * may, bent = 0.12 + 0.33 * come + lean;
+      // Both ears and its face are what shows, or it could be anyone: its head tilts to clear the edge. The rest stays in the dark.
+      const head = edge(foot + size * (0.35 + 0.81 * cos(bent))) + 0.95 - (0.95 + reach) * come;
+      return moved(koala({ ...rest, lean: bent, tilt: tilt - bent }), head + size * 0.81 * sin(bent), foot, 0, size);
     },
   };
 }

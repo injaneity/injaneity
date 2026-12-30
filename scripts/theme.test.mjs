@@ -52,12 +52,15 @@ test('the koala comes and goes, each time differently, and only by day', async (
     const moments = Array.from({ length: 200 }, (_, i) => seen(one, (one.long * i) / 199));
     assert.ok(moments.some((pieces) => pieces.length), 'it is seen');
     assert.ok(moments.flat(2).every(Number.isFinite), 'every piece is whole');
-    // Only ever peeking: some of it stays behind the shadow's edge.
+    // Only ever peeking: some of it stays behind the shadow's edge. But both ears come out, the two biggest rounds, or it could be anyone.
+    let ears = 0;
     for (let at = 0.1; at < one.long; at += 0.1) {
       let edge;
       const { shade } = daylight(0.555, (e) => { edge = e; return one.pieces(at, e, 0.555); });
       assert.ok(!shade.length || shade.some(([ax, ay, bx, by, a, b]) => ax + a > edge(ay) || bx + b > edge(by)), `it is all the way out at ${at}`);
+      ears = Math.max(ears, shade.filter(([ax, ay, bx, by, a]) => ax === bx && ay === by && a > 0.2 && ax + a < edge(ay) + 0.05).length);
     }
+    assert.equal(ears, 2, 'both ears show');
     for (const t of [0.71, 0.8, 1]) assert.deepEqual(seen(one, one.long / 2, t), [], `it is in the sunset at ${t}`);
     assert.deepEqual(seen(one, one.long / 2, 0, 0.6), [], 'it is on the first screen');
     // A frame moves no part of it by more than a hand's width, or it would seem to jump.
