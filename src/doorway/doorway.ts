@@ -4,9 +4,9 @@
 // by itself. While nothing changes nothing is drawn.
 // The light is live (light.ts). Without WebGPU the picture in the page stays, and still slides.
 import { clamp, ease } from './ease';
-import { greeting, visit, type Greeting, type Visit } from './koala';
 import { createLight, type Scene } from './light';
-import { between, daylight, rayOf, sceneOf } from './shadows';
+import { daylight, rayOf, sceneOf } from './shadows';
+import { createStage } from './stage';
 
 // What scrolls: the article frame on wide screens, the page itself on narrow ones.
 const boxOf = (frame: HTMLElement) => (getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!);
@@ -119,12 +119,10 @@ export function startDoorway(doorway: HTMLElement) {
   const canvas = document.createElement('canvas');
   const frame = document.querySelector<HTMLElement>('.article-frame')!, opening = document.querySelector<HTMLElement>('.landing-open')!;
   let render: Awaited<ReturnType<typeof createLight>> = null;
-  let scene = '', day = 1, slide = 0, rise = 0, sun = 0, shown = 1, moved = 1, pointed: string | null = null;
-  let before: Scene = {}, behind: Scene = {};
+  const stage = createStage();
+  let slide = 0, rise = 0, sun = 0, pointed: string | null = null;
   let queued = 0, waiting = 0, time = 0, drawn = 0, warm = 0, ray = '';
   let awake = false, scrolled = false;
-  // What the koala does next, `clock` seconds in, where it can be seen: beside the intro by day, or as the company it stands for.
-  let guest: Visit | null = null, host: Greeting | null = null, clock = 0;
 
   // Some phone browsers lay a bar over the end of the page, which then has less to show than its full height.
   // And some change that height as their bars hide, which takes a scroll.
@@ -185,39 +183,14 @@ export function startDoorway(doorway: HTMLElement) {
       if (Math.abs(to - from) < 0.0004) return to;
       return from + (to - from) * follow;
     };
-    const step = (from: number, to: number, ms: number) => {
-      if (from === to) return to;
-      moving = true;
-      return to > from ? Math.min(to, from + dt / ms) : Math.max(to, from - dt / ms);
-    };
     // Alone on the screen the doorway stays in the middle; it makes way once the intro starts to show.
     slide = toward(slide, ease(clamp((at - 0.2) / 0.7)));
     sun = toward(sun, low);
     doorway.style.setProperty('--slide', slide.toFixed(4));
     if (narrow.matches) { rise = toward(rise, up); doorway.style.setProperty('--rise', rise.toFixed(5)); }
     if (render) {
-      if (pointed && pointed !== scene) {
-        // Out of daylight the shadow settles on its own; from another shadow, start wherever that one has got to.
-        shown = day === 1 ? 0 : 1;
-        moved = 1 - shown;
-        before = behind;
-        scene = pointed;
-      }
-      day = step(day, pointed ? 0 : 1, 700);
-      shown = step(shown, 1, 1600);
-      moved = step(moved, 1, 1100);
-      if (day === 1) scene = '';
-      const ready = awake && warm === 8 && box.width > 0, near = narrow.matches ? rise : slide, intro = ready && day === 1 && sun < 0.71 && near > 0.6, among = ready && scene === 'cua-ai', act = intro ? guest : among ? host : null;
-      // Waiting takes as long as it takes; what it does is only ever a frame at a time, so that it never jumps.
-      if (act) clock += clock < act.wait ? Math.min(spent / 1000, act.wait - clock) : dt / 1000;
-      if (!act || clock >= act.wait + act.long) {
-        clock = 0;
-        guest = intro ? visit(!guest) : null;
-        host = among ? greeting(!host) : null;
-      }
-      const next = guest ?? host, wait = next ? next.wait - clock : 0, into = Math.max(0, -wait);
-      if (scene) behind = between(before, sceneOf(scene, shown, host?.pose(into)), ease(moved));
-      const light: Scene = { ...daylight(sun, (edge) => guest?.pieces(into, edge, sun, near) ?? []), ...behind, day: ease(day) }, first = warm < 8 && box.width > 0;
+      const { light, wait, ...stirred } = stage({ dt, spent, pointed, sun, near: narrow.matches ? rise : slide, ready: awake && warm === 8 && box.width > 0 }), first = warm < 8 && box.width > 0;
+      moving ||= stirred.moving;
       if (!pointed && !moving) highlight(daylight(sun));
       // Nothing to draw while the editor hides it, or while it is scrolled away. Sixty times a second is enough on any screen.
       let drawing = now - drawn <= 11 || render.busy();
@@ -232,8 +205,8 @@ export function startDoorway(doorway: HTMLElement) {
       }
       if (first) moving = true;
       // Light bounces once a frame, so it takes a few more to settle. After that, sleep until the koala is due.
-      if (drawing || (next && wait <= 0)) moving = true;
-      else if (!moving && next) { waiting = window.setTimeout(go, wait * 1000); return; }
+      if (drawing || wait <= 0) moving = true;
+      else if (!moving && wait < Infinity) { waiting = window.setTimeout(go, wait * 1000); return; }
     }
     if (moving) go(); else time = 0;
   };

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "doorway": "node scripts/doorway.mjs",
+    "record": "node scripts/record.mjs",
     "test:site": "node --test scripts/site-metadata.test.mjs scripts/theme.test.mjs scripts/editor.test.mjs scripts/auth.test.mjs scripts/pages-auth.test.mjs scripts/auth-runtime.test.mjs scripts/content.test.mjs",
     "test:editor": "node --test scripts/editor-browser.test.mjs"
   },

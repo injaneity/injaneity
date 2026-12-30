@@ -7,17 +7,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
+import { openLightPage } from './light-page.mjs';
 
 const only = process.argv.slice(2), out = path.join(import.meta.dirname, '../public/doorway');
 mkdirSync(out, { recursive: true });
-const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
-await server.listen();
-const browser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : { channel: 'chromium' }), args: [...(process.platform === 'darwin' ? ['--use-angle=metal'] : []), '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const { page, close } = await openLightPage();
 try {
-  const page = await browser.newPage();
-  await page.goto(new URL('/signin/', server.resolvedUrls.local[0]).href);
   const names = await page.evaluate(async () => {
     const [{ createLight }, { default: shadows, sceneOf }] = await Promise.all([import('/src/doorway/light.ts'), import('/src/doorway/shadows.ts')]);
     const canvas = Object.assign(document.createElement('canvas'), { width: 1000, height: 1000 });
@@ -49,4 +44,4 @@ try {
     await page.screenshot({ path: file.replace('.webp', '.card.jpg'), type: 'jpeg', quality: 88 });
     console.log(path.relative(process.cwd(), file.replace('.webp', '.card.jpg')));
   }
-} finally { await browser.close(); await server.close(); }
+} finally { await close(); }
