@@ -69,6 +69,7 @@ test('the koala comes and goes, each time differently, and only by day', async (
   assert.ok(new Set(visits.map(({ wait }) => Math.round(wait))).size > 5 && new Set(visits.map(({ long }) => Math.round(long * 2))).size > 4, 'no two are alike');
   const hello = greeting(true), sizes = (pieces) => pieces.map(([ax, ay, bx, by, a, b]) => [Math.hypot(bx - ax, by - ay), a, b].map((size) => size.toFixed(6)));
   for (let at = 0; at < hello.long; at += 0.05) assert.deepEqual(sizes(koala(hello.pose(at))), sizes(koala()), `part of it stretches at ${at}`);
+  for (let at = 0; at < hello.long; at += 0.05) assert.equal(sceneOf('cua-ai', 1, hello.pose(at)).pieces.slice(0, 2).filter(([, y, , , r]) => y - r < -0.05).length, 2, `a foot is off the floor at ${at}`);
   for (const at of [0, hello.long]) assert.deepEqual(sceneOf('cua-ai', 1, hello.pose(at)), sceneOf('cua-ai', 1), 'a wave starts and ends at rest');
   for (const name of Object.keys(shadows)) assert.ok((sceneOf(name, 1).pieces ?? []).length <= 256, `${name}: more pieces than are drawn`);
 });
