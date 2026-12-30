@@ -368,7 +368,7 @@ export async function createLight(canvas: HTMLCanvasElement) {
     // A wall has a thickness, which narrows what the lamp sees through it.
     const cut = [l, r - 0.011 * (r + 3.4), b, t];
     const [left, right, top, bottom] = [...sides.map((v) => v * width), ...tops.map((v) => v * height)].map((v, i) => (i % 2 ? Math.ceil(v) : Math.floor(v)));
-    const now = new Float32Array([width, height, corner, day, ...sun, 0, ...tint, 0, ...at, ...colour, ...cut, before, all.length, 0.012, 0, left, right, top, bottom, ...all.flatMap(([ax, ay, bx, by, from, to, round, ink, blur]) => {
+    const now = new Float32Array([width, height, corner, day, ...sun, 0, ...tint, 0, ...at, ...colour, ...cut, before, all.length, 0.005, 0, left, right, top, bottom, ...all.flatMap(([ax, ay, bx, by, from, to, round, ink, blur]) => {
       const long = Math.hypot(bx - ax, by - ay), along = long > 1e-5 ? [(bx - ax) / long, (by - ay) / long] : [1, 0];
       return [ax, ay, ...along, long, from, to, round, ink, 0.011 + blur, 1 / Math.hypot(1, long > 1e-5 ? (from - to) / long : 0), 0];
     })]);
