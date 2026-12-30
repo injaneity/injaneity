@@ -9,10 +9,10 @@ import { bar, disc, hole, leaf, line, moved, rod, type Piece, type Point } from 
 const { sin, cos, PI } = Math;
 
 const companies: Record<string, (t: number, pose?: Pose) => Scene> = {
-  // A small koala, waiting.
+  // A small koala, waiting. Its feet reach past the foot of the wall, or it would float.
   'cua-ai': (t, pose) => ({
     lamps: [lamp(lit(LATE, 1.12), [0, 0], 0.007)],
-    pieces: moved(koala({ ...pose, tilt: -0.09 + (pose?.tilt ?? 0) }), from(0.9, 0.04, t), 0.06, 0, 1.22),
+    pieces: moved(koala({ ...pose, tilt: -0.09 + (pose?.tilt ?? 0) }), from(0.9, 0.04, t), -0.1, 0, 1.22),
   }),
   // Four slabs leaning in around an empty square.
   jpmorganchase: (t) => {
