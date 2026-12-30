@@ -98,3 +98,19 @@ test('one shadow turns into another and back into daylight, a frame at a time', 
   assert.equal(last.wait, Infinity, 'the koala is gone');
   assert.ok(settle(null, 0.555, 1).wait < Infinity, 'it is due beside the intro');
 });
+
+test('an animation starts and ends as the first screen, and stays inside the door', async () => {
+  const load = (file) => runnerImport(file, { configFile: false, logLevel: 'error' }).then(({ module }) => module);
+  const { default: animations } = await load('src/doorway/animations.ts'), { daylight } = await load('src/doorway/shadows.ts');
+  const plain = ({ shade = [], ...scene }) => ({ ...scene, shade });
+  for (const [name, start] of Object.entries(animations)) for (let i = 0; i < 50; i++) {
+    const { long, at } = start();
+    for (const seconds of [0, long]) assert.deepEqual(plain(at(seconds)), plain(daylight(0)), `${name} at ${seconds}`);
+    for (let seconds = 0; seconds < long; seconds += 0.05) {
+      const { pieces = [], shade = [] } = at(seconds);
+      assert.ok(pieces.length + shade.length <= 256, `${name}: more pieces than are drawn`);
+      // The opening shows the wall from -1.76 to 1.76.
+      if (name === 'koala') assert.ok(shade.every(([ax, , bx, , a, b]) => Math.min(ax - a, bx - b) > -1.76), `the door frame cuts the koala off at ${seconds}`);
+    }
+  }
+});
