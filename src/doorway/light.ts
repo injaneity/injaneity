@@ -10,8 +10,10 @@ const G = [30, 41, 75], K = 192, CELL = 0.8 / 3; // 27 cm cells: x -4â€¦4, y 0â€
 export const EVERYTHING = [-3, 3, -1.9, 3.8, 0]; // an opening wider than the door can show
 
 // `open` is [left, right, bottom, top, corner radius]; the pieces are described in pieces.ts. `pieces` stand before the lamps and
-// `shade` before the sun. day: 1 is the sun alone, 0 the lamps alone.
-export type Scene = { sun?: number[]; tint?: number[]; shade?: Piece[]; lamps?: { at: number[]; light: number[]; soft: number }[]; open?: number[]; pieces?: Piece[]; day?: number };
+// `shade` before the sun. day: 1 is the sun alone, 0 the lamps alone. `beyond` lights the far wall around what the door shows, with
+// the lamps: never seen, but it reaches the floor and the walls of the passage. Much brighter than the wall in view and it is a patch
+// of its own on the floor.
+export type Scene = { sun?: number[]; tint?: number[]; shade?: Piece[]; lamps?: { at: number[]; light: number[]; soft: number }[]; open?: number[]; pieces?: Piece[]; day?: number; beyond?: number };
 
 // A face is an axis times two, plus one if it looks backwards along it. A point is a cell and the face light arrives on.
 const solid = ([x, y, z]: number[]) => {
@@ -160,6 +162,7 @@ fn direct(p: vec3f, n: vec3f) -> vec3f {
     if (k > 0.) { e = S.tint.rgb * 15. * 3.52 * S.day * rests * max(dot(n, sun), 0.) * pow(vec3f(k), 1. + dusk * vec3f(0., .55, 1.1)); }
   }
   if (S.day == 1.) { return e; }
+  if (S.count.w > 0. && n.z < -.5) { e += vec3f(3.3, 3.5, 3.7) * S.count.w * (1. - band(p.x, -2.1, 2.1, .15) * (1. - smoothstep(3.15, 3.45, p.y))); }
   for (var i = 0; i < 2; i++) {
     let v = S.at[i].xyz - p; let d = length(v); let q = p + v * (10.1 - p.z) / v.z;
     let w = L0 + (q - L0) * (FAR - L0.z) / (10.1 - L0.z);
@@ -361,14 +364,14 @@ export async function createLight(canvas: HTMLCanvasElement) {
   let pending = 0, done = 0, sent = 0, pace = 16, detail = 1, still = 0, last = new Float32Array(), surface: GPUTexture | undefined;
   // `sides` is the part of the width that can be seen, and `tops` of the height. Says whether there was anything to draw.
   const render = (scene: Scene, { bounces = 1, sides = [0, 1], tops = [0, 1] } = {}) => {
-    const { sun = [0, 1, 0], tint = [0, 0, 0], shade = [], lamps = [], open: [l, r, b, t, corner] = EVERYTHING, pieces = [], day = lamps.length ? 0 : 1 } = scene, { width, height } = canvas;
+    const { sun = [0, 1, 0], tint = [0, 0, 0], shade = [], lamps = [], open: [l, r, b, t, corner] = EVERYTHING, pieces = [], day = lamps.length ? 0 : 1, beyond = 0 } = scene, { width, height } = canvas;
     const all = [...pieces, ...shade].slice(0, MOST), before = Math.min(pieces.length, MOST);
     const at = [0, 1].flatMap((i) => (lamps[i] ? [-3.4 + lamps[i].at[0], 1.6 + lamps[i].at[1], 8.7, lamps[i].soft] : [0, 0, 0, 0]));
     const colour = [0, 1].flatMap((i) => (lamps[i] ? [...lamps[i].light.map((v) => v * 3.1 * (1 - day)), 0] : [0, 0, 0, 0]));
     // A wall has a thickness, which narrows what the lamp sees through it.
     const cut = [l, r - 0.011 * (r + 3.4), b, t];
     const [left, right, top, bottom] = [...sides.map((v) => v * width), ...tops.map((v) => v * height)].map((v, i) => (i % 2 ? Math.ceil(v) : Math.floor(v)));
-    const now = new Float32Array([width, height, corner, day, ...sun, 0, ...tint, 0, ...at, ...colour, ...cut, before, all.length, 0.005, 0, left, right, top, bottom, ...all.flatMap(([ax, ay, bx, by, from, to, round, ink, blur]) => {
+    const now = new Float32Array([width, height, corner, day, ...sun, 0, ...tint, 0, ...at, ...colour, ...cut, before, all.length, 0.005, beyond * (1 - day), left, right, top, bottom, ...all.flatMap(([ax, ay, bx, by, from, to, round, ink, blur]) => {
       const long = Math.hypot(bx - ax, by - ay), along = long > 1e-5 ? [(bx - ax) / long, (by - ay) / long] : [1, 0];
       return [ax, ay, ...along, long, from, to, round, ink, 0.011 + blur, 1 / Math.hypot(1, long > 1e-5 ? (from - to) / long : 0), 0];
     })]);
