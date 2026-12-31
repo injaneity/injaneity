@@ -79,11 +79,11 @@ test('one shadow turns into another and back into daylight, a frame at a time', 
   const { createStage } = await load('src/doorway/stage.ts'), { daylight, sceneOf } = await load('src/doorway/shadows.ts');
   const stage = createStage(), next = (pointed, sun = 0, near = 0) => stage({ dt: 1000 / 60, pointed, sun, near, ready: true });
   const settle = (...asked) => { for (let i = 0; i < 200; i++) { const now = next(...asked); if (!now.moving) return { ...now, frames: i }; } assert.fail(`${asked[0]} never settles`); };
-  const still = ({ light: { day, ...light } }, scene, message) => { assert.equal(day, scene.lamps ? 0 : 1, message); for (const part of ['pieces', 'shade', 'lamps']) assert.deepEqual(light[part] ?? [], scene[part] ?? [], message); };
+  const still = ({ light: { day, ...light } }, scene, message) => { assert.equal(day, scene.lamps ? 0 : 1, message); for (const part of ['pieces', 'shade', 'lamps']) assert.deepEqual(light[part] ?? [], scene[part] ?? [], message); if (!day) assert.equal(light.beyond ?? 0, scene.beyond ?? 0, message); };
   const first = settle(null);
   assert.deepEqual([first.frames, first.wait], [0, Infinity], 'the first screen is still, and the koala stays away');
   still(first, daylight(0), 'it starts in daylight');
-  for (const name of ['openai', 'jpmorganchase', 'eytzinger']) {
+  for (const name of ['openai', 'it-takes-a-village', 'jpmorganchase', 'eytzinger']) {
     const there = settle(name);
     assert.ok(there.frames > 30 && there.wait === Infinity, `${name} takes its time, and nothing is left to wait for`);
     still(there, sceneOf(name, 1), `${name} settles`);

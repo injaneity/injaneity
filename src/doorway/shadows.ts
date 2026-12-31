@@ -13,6 +13,7 @@ import type { Pose } from './koala';
 import { EVERYTHING, type Scene } from './light';
 import { COOL, DAY, LATE, lamp, lit, ROSE, WARM } from './lamps';
 import { bar, board, disc, line, moved, rod, type Piece, type Point } from './pieces';
+import { LAMPS, village } from './village';
 
 const FAR = 30;
 
@@ -93,6 +94,11 @@ const shadows: Record<string, (t: number, pose?: Pose) => Scene> = {
     const x = from(0.55, 0.12, t);
     return { lamps: [lamp(lit(LATE, 1.1), [0, 0], 0.019)], pieces: [[x - 0.34, x + 0.34, -FAR, 1.02], [x - 0.41, x + 0.41, 1.02, 1.12]].map(board) };
   },
+  // A few houses in two weak lights, and somebody who is hardly there without them. The lamps are too weak to light the passage.
+  'it-takes-a-village': (t) => ({
+    lamps: [lamp(lit([1, 0.6, 0.5], 0.75), [-LAMPS, 0], 0.009), lamp(lit([0.56, 0.86, 1], 0.75), [LAMPS, 0], 0.009)],
+    pieces: village(from(0.8, 0, t)), beyond: 1,
+  }),
   eytzinger: (t) => ({ lamps: [lamp(lit(DAY, 1.05), [0, 0], 0.01)], pieces: bonsai(t) }),
 };
 
@@ -137,6 +143,7 @@ export function between(a: Scene, b: Scene, t: number): Scene {
   return {
     lamps: next.map((lamp, i) => ({ at: mix(lit[i].at, lamp.at, t), light: mix(lit[i].light, lamp.light, t), soft: mix([lit[i].soft], [lamp.soft], t)[0] })),
     open: mix(a.open ?? EVERYTHING, b.open ?? EVERYTHING, t),
+    beyond: mix([a.beyond ?? 0], [b.beyond ?? 0], t)[0],
     pieces: was.flatMap((_, kind) => {
       const from = was[kind].length ? was[kind] : thin(will[kind]), to = will[kind].length ? will[kind] : thin(was[kind]), count = Math.max(from.length, to.length);
       const [old, next] = [shared(from, count), shared(to, count)];
